@@ -65,8 +65,8 @@ function fitPageToWindow() {
 
   if (availableWidth <= 0) return;
 
-  /* 手機版（820px 以下）改用自適應排版，不再整頁縮放 */
-  const isMobile = window.matchMedia("(max-width: 820px)").matches;
+  /* 手機與平板（1199px 以下）改用自適應排版，不再整頁縮放 */
+  const isMobile = window.matchMedia("(max-width: 1199px)").matches;
   const scale = isMobile ? 1 : availableWidth / DESIGN_WIDTH;
   const nextZoom = String(scale);
 

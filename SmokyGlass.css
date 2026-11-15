@@ -533,7 +533,7 @@ input:focus-visible {
   display: block;
 
   width: 640px;
-  height: 96px;
+  height: 80px;
 
   padding: 0 24px;
 
@@ -549,6 +549,27 @@ input:focus-visible {
 
 .login-form input::placeholder {
   color: #9299a7;
+}
+
+/* 登入按鈕 */
+.login-button {
+  width: 640px;
+  height: 68px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+
+  color: var(--cream);
+  background: var(--navy);
+
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+}
+
+.login-button:hover {
+  background: #1b3a85;
 }
 
 /* ================= 會員條碼 ================= */
@@ -966,9 +987,9 @@ input:focus-visible {
   border-radius: 24px;
 }
 
-/* ================= 手機版（寬度 820px 以下） ================= */
+/* ================= 手機版（寬度 1199px 以下，平板另外覆寫） ================= */
 
-@media (max-width: 820px) {
+@media (max-width: 1199px) {
   #app,
   .page {
     width: 100%;
@@ -1253,6 +1274,12 @@ input:focus-visible {
     font-size: 18px;
   }
 
+  .login-button {
+    width: 100%;
+    height: 56px;
+    font-size: 20px;
+  }
+
   .barcode-link {
     width: 100%;
     max-width: 420px;
@@ -1399,5 +1426,234 @@ input:focus-visible {
     width: auto;
     font-size: 13px;
     line-height: 1.7;
+  }
+}
+
+/* ================= 平板版（寬度 600px – 1199px） ================= */
+
+@media (min-width: 600px) and (max-width: 1199px) {
+  .page {
+    padding: 104px 32px 0;
+  }
+
+  /* ----- 頁首、頁尾 ----- */
+  .site-header {
+    height: 72px;
+  }
+
+  .header-navigation {
+    gap: 24px;
+    padding: 0 16px 0 32px;
+  }
+
+  .header-logo {
+    height: 36px;
+  }
+
+  .header-login,
+  .header-register {
+    font-size: 18px;
+  }
+
+  .menu-panel {
+    top: 72px;
+    width: 340px;
+  }
+
+  .menu-panel a,
+  .menu-panel button {
+    font-size: 22px;
+  }
+
+  .site-footer .footer-links,
+  .home-footer .footer-links {
+    font-size: 16px;
+  }
+
+  .home-footer .brand-name {
+    font-size: 9vw;
+  }
+
+  /* ----- 年齡確認、登入、會員條碼 ----- */
+  .age-page .artwork {
+    width: 340px;
+  }
+
+  .age-title {
+    font-size: 48px;
+  }
+
+  .age-description {
+    font-size: 20px;
+  }
+
+  .age-button {
+    max-width: 440px;
+    height: 80px;
+    font-size: 36px;
+  }
+
+  .login-page .artwork,
+  .member-page .artwork {
+    width: 260px;
+  }
+
+  .login-title {
+    font-size: 34px;
+  }
+
+  .member-name {
+    font-size: 40px;
+  }
+
+  .login-form,
+  .barcode-link {
+    max-width: 480px;
+  }
+
+  .login-form input,
+  .login-button {
+    height: 64px;
+    font-size: 20px;
+  }
+
+  .login-button {
+    font-size: 24px;
+  }
+
+  /* ----- 首頁：兩欄 ----- */
+  .home-page {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px 24px;
+    align-content: start;
+  }
+
+  .map-title,
+  .map-frame,
+  .introduction-title,
+  .introduction-hint,
+  .home-policy,
+  .home-footer {
+    grid-column: 1 / -1;
+  }
+
+  .map-title { grid-row: 1; }
+  .map-frame { grid-row: 2; height: 420px; }
+  .introduction-title { grid-row: 3; }
+  .introduction-hint { grid-row: 4; }
+  .home-policy { grid-row: 11; }
+  .home-footer { grid-row: 12; }
+
+  /* 四組「圖片 + 標題 + 說明」，排成 2 × 2 */
+  [style*="--o:10;"], [style*="--o:20;"] { grid-row: 5; }
+  [style*="--o:11;"], [style*="--o:21;"] { grid-row: 6; }
+  [style*="--o:12;"], [style*="--o:22;"] { grid-row: 7; }
+  [style*="--o:30;"], [style*="--o:40;"] { grid-row: 8; }
+  [style*="--o:31;"], [style*="--o:41;"] { grid-row: 9; }
+  [style*="--o:32;"], [style*="--o:42;"] { grid-row: 10; }
+
+  [style*="--o:10;"], [style*="--o:11;"], [style*="--o:12;"],
+  [style*="--o:30;"], [style*="--o:31;"], [style*="--o:32;"] {
+    grid-column: 1;
+  }
+
+  [style*="--o:20;"], [style*="--o:21;"], [style*="--o:22;"],
+  [style*="--o:40;"], [style*="--o:41;"], [style*="--o:42;"] {
+    grid-column: 2;
+  }
+
+  .home-page .photo,
+  .home-page .record-photo {
+    aspect-ratio: 4 / 3;
+  }
+
+  .map-title span {
+    font-size: 26px;
+  }
+
+  .map-title strong {
+    font-size: 56px;
+  }
+
+  .introduction-title {
+    font-size: 38px;
+  }
+
+  .introduction-hint {
+    font-size: 16px;
+  }
+
+  .feature-title {
+    font-size: 26px;
+  }
+
+  .feature-description {
+    font-size: 17px;
+  }
+
+  .policy-copy {
+    font-size: 16px;
+  }
+
+  /* ----- 會員資料：兩欄 ----- */
+  .dashboard-page {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    align-content: start;
+  }
+
+  .panel-profile,
+  .panel-today,
+  .panel-habit,
+  .dashboard-policy,
+  .dashboard-footer {
+    grid-column: 1 / -1;
+  }
+
+  .dashboard-policy {
+    margin-bottom: -20px;
+  }
+
+  .dashboard-policy p {
+    font-size: 15px;
+  }
+
+  .member-greeting strong {
+    font-size: 48px;
+  }
+
+  .dashboard-value {
+    font-size: 32px;
+  }
+
+  .dashboard-label {
+    font-size: 18px;
+  }
+
+  h2.dashboard-label {
+    font-size: 26px;
+  }
+
+  .today-cards strong {
+    font-size: 44px;
+  }
+
+  .today-cards span,
+  .today-cards small {
+    font-size: 15px;
+  }
+
+  .today-stats p {
+    font-size: 17px;
+  }
+
+  .week-chart {
+    height: 200px;
+  }
+
+  .week-bar {
+    max-width: 36px;
   }
 }
