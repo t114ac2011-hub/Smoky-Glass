@@ -1,525 +1,386 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" class="is-loading">
 <head>
   <meta charset="UTF-8">
-
-  <meta
-    name="viewport"
-    content="width=device-width, initial-scale=1.0"
-  >
-<link rel="preconnect" href="https://fonts.googleapis.com">
-
-<link
-  rel="preconnect"
-  href="https://fonts.gstatic.com"
-  crossorigin
->
-
-<link
-  href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400&family=Noto+Serif+JP:wght@600&display=swap"
-  rel="stylesheet"
->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&family=Noto+Serif+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
   <title>SMOKY GLASS 智慧吸菸室</title>
-
   <link rel="stylesheet" href="SmokyGlass.css">
   <script src="script.js" defer></script>
+  <noscript><style>.loader { display: none !important; } html.is-loading body { overflow: visible; }</style></noscript>
 </head>
+<body>
+  <!-- ================= 載入動畫：白色磨砂香菸 1~100% 燒完 → 接年齡確認頁 ================= -->
+  <div id="loader" class="loader" role="progressbar" aria-label="載入中" aria-valuemin="0" aria-valuemax="100" aria-valuenow="1">
+    <img class="loader-bg" src="images/home2.PNG" alt="">
+    <div class="loader-stage">
+      <!-- 手繪風白色香菸：線條由 script.js 依進度畫出，每 10% 斷一截 -->
+      <svg class="cig" viewBox="0 0 1100 240" aria-hidden="true">
+        <defs>
+          <filter id="sketch" x="-5%" y="-30%" width="110%" height="160%">
+            <feTurbulence id="sketch-noise" type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="1"/>
+            <feDisplacementMap in="SourceGraphic" scale="6" xChannelSelector="R" yChannelSelector="G"/>
+          </filter>
+        </defs>
+        <g filter="url(#sketch)" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round">
+          <g id="cig-body"></g>
+          <g id="cig-smoke" class="cig-smoke">
+            <path d="M0 0 C -18 -20, 18 -40, 0 -60 S -16 -100, 4 -120" />
+            <path d="M14 -4 C 30 -26, 0 -46, 20 -70 S 36 -104, 18 -128" />
+            <path d="M-10 -8 C -28 -30, -4 -52, -22 -78 S -30 -108, -14 -132" />
+          </g>
+          <g id="cig-bits"></g>
+        </g>
+      </svg>
+      <p class="loader-percent"><span id="loader-num">1</span><small>%</small></p>
+      <p class="loader-text">SMOKY GLASS　載入中</p>
+    </div>
+  </div>
 
-<body class="is-age-page">
-
-  <!--
-    所有排版以原稿 1920px 為基準。
-    script.js 會依瀏覽器寬度，等比例縮放整個 app。
-  -->
+  <!-- 所有排版以 Figma 1920px 為基準，script.js 會依視窗寬度等比例縮放 -->
   <main id="app">
 
-    <!-- ================= 年齡警示 ================= -->
-
-    <section
-      id="age"
-      class="page age-page"
-      aria-label="年齡確認"
-    >
-      <img
-        class="placed artwork"
-        style="--x:680; --y:78; --w:560; --h:560;"
-        src="images/冰晶玻璃質感禁菸標誌.png"
-        alt="禁止未滿二十歲吸菸"
-      >
-
-      <h1
-        class="placed age-title"
-        style="--x:619; --y:599; --w:683; --h:103;"
-      >
-        是否已滿20歲?
-      </h1>
-
-      <p
-        class="placed age-description"
-        style="--x:619; --y:702; --w:683; --h:103;"
-      >
-        依據政府規定，未滿20歲禁止吸菸。
-      </p>
-
-      <button
-        id="age-yes"
-        class="placed age-button"
-        style="--x:478; --y:775; --w:404; --h:160;"
-        type="button"
-      >
-        是
-      </button>
-
-      <button
-        id="age-no"
-        class="placed age-button"
-        style="--x:1038; --y:775; --w:404; --h:160;"
-        type="button"
-      >
-        否
-      </button>
+    <section id="age" class="page age-page" style="--page-h:1080" aria-label="年齡確認">
+      <img class="bgimg" src="images/home2.PNG" alt="">
+      <img class="placed artwork" style="--x:680; --y:78; --w:560; --h:560;" src="images/icon.png" alt="禁止未滿二十歲吸菸">
+      <h1 class="placed age-title" style="--x:619; --y:599; --w:683; --h:103;">是否已滿20歲?</h1>
+      <p class="placed age-text" style="--x:619; --y:702; --w:683; --h:103;">依據政府規定，未滿20歲禁止吸菸。</p>
+      <button class="placed age-button" style="--x:478; --y:775; --w:404; --h:160;" id="age-yes" type="button">是</button>
+      <button class="placed age-button" style="--x:1038; --y:775; --w:404; --h:160;" id="age-no" type="button">否</button>
     </section>
 
-
-    <!-- ================= 首頁 ================= -->
-
-    <section
-      id="home"
-      class="page home-page"
-      aria-label="首頁"
-      hidden
-    >
+    <section id="home" class="page home-page" style="--page-h:4620" aria-label="首頁" hidden>
       <header class="site-header"></header>
-
-      <!-- Google 地圖嵌入：可直接拖曳、縮放 -->
-      <iframe
-        id="home-map"
-        class="placed map-frame"
-        style="--x:61; --y:100; --w:1800; --h:840;"
-        title="附近吸菸室地圖"
-        src="https://www.google.com/maps/embed?pb=!1m16!1m12!1m3!1d14459.582195387628!2d121.55410080036069!3d25.037618545021065!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!2m1!1z5ZC46I-45Y2A!5e0!3m2!1szh-TW!2stw!4v1794742029206!5m2!1szh-TW!2stw"
-        allowfullscreen
-        loading="lazy"
-        referrerpolicy="strict-origin-when-cross-origin"
-      ></iframe>
-
-      <div
-        class="placed map-title-background"
-        style="--x:87; --y:735; --w:540; --h:190;"
-        aria-hidden="true"
-      ></div>
-
-      <div
-        class="placed map-title"
-        style="--x:105; --y:735; --w:554; --h:178;"
-      >
-        <span>尋找附近的</span>
-        <strong>智慧吸菸室</strong>
+      <iframe class="placed map-frame" style="--x:61; --y:100; --w:1800; --h:840;" id="home-map" title="附近吸菸室地圖" src="https://www.google.com/maps/embed?pb=!1m16!1m12!1m3!1d28915.167583790884!2d121.5168252919357!3d25.054565668664935!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!2m1!1z5ZC46I-45a6k!5e0!3m2!1szh-TW!2stw!4v1796831301522!5m2!1szh-TW!2stw" loading="lazy" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+      <div class="placed map-card" style="--x:87; --y:735; --w:360; --h:180;" aria-hidden="true"><img class="bgimg" src="images/2info.PNG" alt=""></div>
+      <div class="placed map-title" style="--x:94; --y:752; --w:353; --h:178;"><span>尋找附近的</span><strong>智慧吸菸室</strong></div>
+      <h2 class="placed serif s64 navy intro-title" style="--x:749; --y:983; --w:462; --h:103;">智慧吸菸室介紹</h2>
+      <div class="feature feature-dark">
+      <div class="placed band dark" style="--x:0; --y:1102; --w:1920; --h:720;" aria-hidden="true"><img class="bgimg" src="images/home2.PNG" alt=""></div>
+      <img class="placed photo r10" style="--x:1059; --y:1172; --w:580; --h:580;" src="images/3info.PNG" alt="及時資訊顯示">
+      <h3 class="placed serif s40 cream" style="--x:269; --y:1407; --w:527; --h:69;">及時資訊顯示</h3>
+      <p class="placed sans s24 lh40 cream" style="--x:269; --y:1464; --w:491; --h:81;">玻璃將顯示目前使用人數及當前空氣品質。</p>
       </div>
-
-      <h2
-        class="placed introduction-title"
-        style="--x:68; --y:958; --w:527; --h:103;"
-      >
-        智慧吸菸室介紹
-      </h2>
-
-      <p
-        class="placed introduction-hint"
-        style="--x:575; --y:1010; --w:202; --h:103;"
-      >
-        點按了解更多
-      </p>
-
-      <!-- 四張圖片各自保留原稿比例 -->
-
-      <img
-        class="placed photo"
-        style="--x:61; --y:1060; --w:652; --h:580; --o:10;"
-        src="images/玻璃上的煙霧粒子幻化.png"
-        alt="煙霧粒子玻璃效果"
-      >
-
-      <img
-        class="placed photo"
-        style="--x:749; --y:1060; --w:540; --h:320; --o:20;"
-        src="images/未來感空氣品質與人數 HUD.png"
-        alt="即時資訊顯示"
-      >
-
-      <img
-        class="placed photo"
-        style="--x:1321; --y:1060; --w:540; --h:320; --o:30;"
-        src="images/手機投射星際音樂介面.png"
-        alt="智慧投放內容"
-      >
-
-      <img
-        class="placed photo record-photo"
-        style="--x:749; --y:1402; --w:1112; --h:238; --o:40;"
-        src="images/玻璃霓虹吸菸紀錄儀表板.png"
-        alt="吸菸紀錄"
-      >
-
-      <!-- 圖片上的文字底色 -->
-
-      <div
-        class="placed caption-background"
-        style="--x:77; --y:1490; --w:447; --h:138;"
-        aria-hidden="true"
-      ></div>
-
-      <div
-        class="placed caption-background"
-        style="--x:759; --y:1270; --w:459; --h:104;"
-        aria-hidden="true"
-      ></div>
-
-      <div
-        class="placed caption-background"
-        style="--x:1327; --y:1270; --w:500; --h:104;"
-        aria-hidden="true"
-      ></div>
-
-      <div
-        class="placed caption-background"
-        style="--x:762; --y:1524; --w:821; --h:104;"
-        aria-hidden="true"
-      ></div>
-
-      <!-- 圖片上的文字 -->
-
-      <h3
-        class="placed feature-title"
-        style="--x:94; --y:1490; --w:527; --h:69; --o:11;"
-      >
-        煙霧粒子玻璃效果
-      </h3>
-
-      <p
-        class="placed feature-description"
-        style="--x:94; --y:1547; --w:592; --h:81; --o:12;"
-      >
-        吐出的煙霧將由AI隨機生成粒子效果，<br>
-        讓您看見吸菸的痕跡。
-      </p>
-
-      <h3
-        class="placed feature-title"
-        style="--x:762; --y:1270; --w:252; --h:69; --o:21;"
-      >
-        及時資訊顯示
-      </h3>
-
-      <p
-        class="placed feature-description"
-        style="--x:762; --y:1327; --w:491; --h:53; --o:22;"
-      >
-        玻璃將顯示目前使用人數及當前空氣品質。
-      </p>
-
-      <h3
-        class="placed feature-title"
-        style="--x:1339; --y:1270; --w:252; --h:69; --o:31;"
-      >
-        智慧投放內容
-      </h3>
-
-      <p
-        class="placed feature-description"
-        style="--x:1343; --y:1327; --w:577; --h:53; --o:32;"
-      >
-        支援多元投屏宮功能，讓吸菸時間不無聊。
-      </p>
-
-      <h3
-        class="placed feature-title"
-        style="--x:767; --y:1531; --w:252; --h:69; --o:41;"
-      >
-        吸菸紀錄
-      </h3>
-
-      <p
-        class="placed feature-description"
-        style="--x:767; --y:1588; --w:990; --h:53; --o:42;"
-      >
-        記錄您的吸菸時長，協助您建立更健康的吸菸時習慣，掌握自己的時間管理。
-      </p>
-
-      <!-- 注意事項 -->
-
-      <aside
-        id="home-policy"
-        class="placed home-policy"
-        style="--x:61; --y:1760; --w:1800; --h:320;"
-      >
-        <h2>注意<br>事項</h2>
-
-        <div class="policy-copy">
-          <p>
-            ‧依《菸害防制法》第16條、17條規定，未滿二十歲之人及孕婦，不得吸菸，亦不得供應菸品、指定菸品必要之組合元件、強迫、引誘或其他方式使孕婦或未滿二十歲之人吸菸。
-          </p>
-
-          <p>
-            ‧本場所依《菸害防制法》設置為合法吸菸區，請勿在非指定區域吸菸，以維護公共環境。
-          </p>
-
-          <p>
-            ‧使用完請勿隨意丟棄菸蒂，共同維護良好的使用環境與設施。
-          </p>
-
-          <p>
-            ‧吸菸有害健康，請適量並注意自身身體狀況，如有不適請立即休息。
-          </p>
-        </div>
-      </aside>
-
-  <footer class="site-footer home-footer">
-    <div class="footer-links">
-      <span>關於我們</span>
-      <span>常見問題</span>
-      <span>聯絡我們</span>
-      <span>隱私權政策</span>
-    </div>
-    <p class="brand-name">SMOKY GLASS</p>
-  </footer>
+      <div class="feature feature-light">
+      <div class="placed band light" style="--x:0; --y:1822; --w:1920; --h:720;" aria-hidden="true"><img class="bgimg" src="images/home1.PNG" alt=""></div>
+      <img class="placed photo r10" style="--x:270; --y:1894; --w:580; --h:580;" src="images/4info.PNG" alt="煙霧粒子玻璃效果">
+      <h3 class="placed serif s40 navy" style="--x:980; --y:2104; --w:527; --h:69;">煙霧粒子玻璃效果</h3>
+      <p class="placed sans s24 lh40 navy" style="--x:980; --y:2182; --w:600; --h:81;">吐出的煙霧將由AI隨機生成粒子效果，<br>讓您看見吸菸的痕跡。</p>
+      </div>
+      <div class="feature feature-dark">
+      <div class="placed band dark" style="--x:0; --y:2542; --w:1920; --h:720;" aria-hidden="true"><img class="bgimg" src="images/home2.PNG" alt=""></div>
+      <img class="placed photo r10" style="--x:1059; --y:2612; --w:580; --h:580;" src="images/5info.PNG" alt="智慧投放內容">
+      <h3 class="placed serif s40 cream" style="--x:369; --y:2841; --w:527; --h:69;">智慧投放內容</h3>
+      <p class="placed sans s24 lh40 cream" style="--x:373; --y:2904; --w:592; --h:81;">支援多元投屏功能，讓吸菸時間不無聊。</p>
+      </div>
+      <div class="feature feature-light">
+      <div class="placed band light" style="--x:0; --y:3262; --w:1920; --h:720;" aria-hidden="true"><img class="bgimg" src="images/home1.PNG" alt=""></div>
+      <img class="placed photo r10" style="--x:269; --y:3339; --w:580; --h:580;" src="images/6info.PNG" alt="吸菸紀錄">
+      <h3 class="placed serif s40 navy" style="--x:980; --y:3597; --w:527; --h:69;">吸菸紀錄</h3>
+      <p class="placed sans s24 lh40 navy" style="--x:980; --y:3654; --w:687; --h:81;">記錄您的吸菸時長，協助您建立更健康的吸菸時習慣，<br>掌握自己的時間管理。</p>
+      </div>
+      <div class="policy">
+      <div class="placed policy-band" style="--x:0; --y:3980; --w:1920; --h:320;" aria-hidden="true"><img class="bgimg" src="images/notice.PNG" alt=""></div>
+      <h2 class="placed serif s40 cream" style="--x:94; --y:4041; --w:105; --h:114;">注意<br>事項</h2>
+      <div class="placed sans s24 lh40 cream policy-copy" style="--x:414; --y:4041; --w:1385; --h:227;"><p>‧依《菸害防制法》第16條、17條規定，未滿二十歲之人及孕婦，不得吸菸，亦不得供應菸品、指定菸品必要之組合元件、強迫、引誘或其他方式使孕婦或未滿二十歲之人吸菸。</p>
+<p>‧本場所依《菸害防制法》設置為合法吸菸區，請勿在非指定區域吸菸，以維護公共環境。</p>
+<p>‧使用完請勿隨意丟棄菸蒂，共同維護良好的使用環境與設施。</p>
+<p>‧吸菸有害健康，請適量並注意自身身體狀況，如有不適請立即休息。</p></div>
+      </div>
+      <footer class="site-footer home-footer" style="top:4300px"><img class="bgimg" src="images/footer.PNG" alt=""><p class="placed serif-semi s196 cream brand" style="--x:94; --y:208; --w:1449; --h:112;">SMOKY GLASS</p></footer>
     </section>
 
-
-    <!-- ================= 登入表單 ================= -->
-
-    <section
-      id="login"
-      class="page short-page login-page"
-      aria-label="註冊與登入"
-      hidden
-    >
+    <section id="login" class="page short-page login-page" style="--page-h:1080" aria-label="登入" hidden>
       <header class="site-header"></header>
-
-      <img
-        class="placed artwork"
-        style="--x:660; --y:87; --w:560; --h:560;"
-        src="images/霧光玻璃環繞徽章.png"
-        alt="SMOKY GLASS"
-      >
-
-      <h1
-        class="placed login-title"
-        style="--x:640; --y:604; --w:640; --h:100;"
-      >
-        歡迎註冊/登入帳號
-      </h1>
-
-      <form
-        id="login-form"
-        class="placed login-form"
-        style="--x:640; --y:706; --w:640; --h:256;"
-      >
-        <label class="visually-hidden" for="account">
-          帳號
-        </label>
-
-        <input
-          id="account"
-          name="account"
-          type="text"
-          placeholder="請輸入帳號"
-          autocomplete="username"
-          required
-        >
-
-        <label class="visually-hidden" for="password">
-          密碼
-        </label>
-
-        <input
-          id="password"
-          name="password"
-          type="password"
-          placeholder="請輸入密碼"
-          autocomplete="current-password"
-          required
-        >
-
-        <button class="login-button" type="submit">
-          登入
-        </button>
+      <h1 class="placed serif s36 navy" style="--x:640; --y:187; --w:453; --h:66;">登入</h1>
+      <hr class="placed rule" style="--x:640; --y:252; --w:636; --h:1;"></hr>
+      <form id="login-form" novalidate>
+      <label class="placed serif s24 navy" style="--x:640; --y:275; --w:640; --h:66;" for="account">帳號名稱/電子郵件</label>
+      <input class="placed field" style="--x:640; --y:312; --w:640; --h:80;" id="account" type="text" autocomplete="username" required></input>
+      <label class="placed serif s24 navy" style="--x:640; --y:414; --w:640; --h:66;" for="password">密碼</label>
+      <input class="placed field" style="--x:640; --y:451; --w:640; --h:80;" id="password" type="password" autocomplete="current-password" required></input>
+      <button class="placed btn btn-navy" style="--x:640; --y:572; --w:640; --h:80;" type="submit">登入</button>
       </form>
-
-      <footer class="site-footer short-footer"></footer>
+      <hr class="placed rule" style="--x:640; --y:705; --w:636; --h:1;"></hr>
+      <p class="placed serif s24 navy" style="--x:640; --y:727; --w:640; --h:66;">還沒有帳號?</p>
+      <button class="placed btn btn-blue" style="--x:640; --y:764; --w:640; --h:80;" id="register" type="button">註冊</button>
+      <footer class="site-footer "><img class="bgimg" src="images/footer.PNG" alt=""></footer>
     </section>
 
-
-    <!-- ================= 會員條碼 ================= -->
-
-    <section
-      id="member"
-      class="page short-page member-page"
-      aria-label="會員條碼"
-      hidden
-    >
+    <section id="contact" class="page short-page login-page" style="--page-h:1080" aria-label="聯絡我們" hidden>
       <header class="site-header"></header>
-
-      <img
-        class="placed artwork"
-        style="--x:660; --y:126; --w:560; --h:560;"
-        src="images/頭像.png"
-        alt="會員頭像"
-      >
-
-      <h1
-        class="placed member-name js-member-name"
-        style="--x:620; --y:686; --w:640; --h:100;"
-      >
-        名字
-      </h1>
-
-      <a
-        class="placed barcode-link"
-        style="--x:620; --y:786; --w:640; --h:146;"
-        href="#dashboard"
-        aria-label="查看會員資料"
-      >
-        <img
-          class="barcode-image"
-          src="images/條碼.png"
-          alt="會員條碼"
-        >
-      </a>
-
-      <footer class="site-footer short-footer"></footer>
+      <h1 class="placed serif s36 navy" style="--x:640; --y:205; --w:453; --h:66;">聯絡我們</h1>
+      <hr class="placed rule" style="--x:640; --y:270; --w:636; --h:1;"></hr>
+      <form id="contact-form" novalidate>
+      <input id="c-botcheck" class="visually-hidden" type="checkbox" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <label class="placed serif s24 navy" style="--x:640; --y:280; --w:640; --h:66;" for="c-name">您的姓名</label>
+      <input class="placed field" style="--x:640; --y:317; --w:640; --h:80;" id="c-name" type="text" required></input>
+      <label class="placed serif s24 navy" style="--x:640; --y:419; --w:640; --h:66;" for="c-mail">電子郵件</label>
+      <input class="placed field" style="--x:640; --y:456; --w:640; --h:80;" id="c-mail" type="email" required></input>
+      <label class="placed serif s24 navy" style="--x:640; --y:558; --w:640; --h:66;" for="c-msg">提問內容</label>
+      <textarea class="placed field" style="--x:640; --y:595; --w:640; --h:179;" id="c-msg" required></textarea>
+      <button class="placed btn btn-navy" style="--x:640; --y:805; --w:640; --h:80;" type="submit">發送</button>
+      </form>
+      <footer class="site-footer "><img class="bgimg" src="images/footer.PNG" alt=""></footer>
     </section>
 
-
-    <!-- ================= 會員資料 ================= -->
-
-    <section
-      id="dashboard"
-      class="page short-page dashboard-page"
-      aria-label="會員資料"
-      hidden
-    >
+    <section id="member" class="page short-page member-page" style="--page-h:1080" aria-label="會員條碼" hidden>
       <header class="site-header"></header>
+      <img class="placed avatar" style="--x:660; --y:126; --w:560; --h:560;" src="images/profile.PNG" alt="會員頭像">
+      <h1 class="placed serif s64 navy ctr js-member-name" style="--x:620; --y:686; --w:640; --h:100;">名字</h1>
+      <a class="placed barcode" style="--x:620; --y:786; --w:640; --h:146;" href="#dashboard" aria-label="查看會員資料"><img src="images/qr.png" alt="會員條碼"></a>
+      <footer class="site-footer "><img class="bgimg" src="images/footer.PNG" alt=""></footer>
+    </section>
 
-      <!-- 面板：電腦版維持原位置，手機版變成卡片 -->
-
-      <div class="panel panel-profile">
-        <img class="placed photo panel-bg" style="--x:59; --y:133; --w:900; --h:400; object-position:center 60%;" src="images/資訊背景.jpg" alt="">
-        <div class="placed member-greeting" style="--x:491; --y:123; --w:450; --h:210;">
-          <span>您好，</span>
-          <strong class="js-member-name">名字</strong>
-        </div>
-        <div class="stats">
-          <div class="stat">
-            <p class="placed dashboard-label" style="--x:87; --y:377; --w:121; --h:69;">性別</p>
-            <p class="placed dashboard-value" data-stat="gender" style="--x:87; --y:440; --w:240; --h:70;"></p>
-          </div>
-          <div class="stat">
-            <p class="placed dashboard-label" style="--x:369; --y:377; --w:121; --h:69;">年齡</p>
-            <p class="placed dashboard-value" data-stat="age" style="--x:369; --y:440; --w:240; --h:70;"></p>
-          </div>
-          <div class="stat">
-            <p class="placed dashboard-label" style="--x:651; --y:377; --w:121; --h:69;">菸齡</p>
-            <p class="placed dashboard-value" data-stat="years" style="--x:651; --y:440; --w:240; --h:70;"></p>
-          </div>
+    <section id="dashboard" class="page dashboard-page" style="--page-h:1388" aria-label="會員資料" hidden>
+      <header class="site-header"></header>
+      <div class="side">
+      <div class="placed col col-right" style="--x:1260; --y:104; --w:660; --h:1080;" aria-hidden="true"><img class="bgimg" src="images/info3.PNG" alt=""></div>
+      <p class="placed serif-semi s196 cream brand" style="--x:1199; --y:1062; --w:754; --h:112;">SMOKY</p>
+      <iframe class="placed map-frame" style="--x:1334; --y:242; --w:451; --h:720;" title="尋找吸菸室" src="https://www.google.com/maps/embed?pb=!1m16!1m12!1m3!1d28915.167583790884!2d121.5168252919357!3d25.054565668664935!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!2m1!1z5ZC46I-45a6k!5e0!3m2!1szh-TW!2stw!4v1796831301522!5m2!1szh-TW!2stw" loading="lazy" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+            <div class="placed col col-left" style="--x:0; --y:104; --w:660; --h:1080;" aria-hidden="true"><img class="bgimg" src="images/info1.PNG" alt=""></div>
+      <h2 class="placed serif s36 cream" style="--x:99; --y:134; --w:453; --h:66;">功能介紹</h2>
+      <hr class="placed rule light" style="--x:99; --y:198; --w:500; --h:1;"></hr>
+      <h2 class="placed serif s36 cream" style="--x:1315; --y:134; --w:453; --h:66;">尋找吸菸室</h2>
+      <hr class="placed rule light" style="--x:1315; --y:198; --w:500; --h:1;"></hr>
+      <div class="placed photo-box" style="--x:121; --y:265; --w:480; --h:160;" aria-hidden="true"><img class="bgimg" src="images/4info.PNG" alt=""></div>
+      <p class="placed serif s24 cream ctr" style="--x:28; --y:436; --w:640; --h:66;">煙霧粒子玻璃效果</p>
+      <div class="placed photo-box" style="--x:121; --y:483; --w:480; --h:160;" aria-hidden="true"><img class="bgimg" src="images/3info.PNG" alt=""></div>
+      <p class="placed serif s24 cream ctr" style="--x:28; --y:652; --w:640; --h:66;">及時資訊顯示</p>
+      <div class="placed photo-box" style="--x:121; --y:696; --w:480; --h:160;" aria-hidden="true"><img class="bgimg" src="images/5info.PNG" alt=""></div>
+      <p class="placed serif s24 cream ctr" style="--x:28; --y:868; --w:640; --h:66;">智慧投放內容</p>
+      <div class="placed photo-box" style="--x:114; --y:915; --w:480; --h:160;" aria-hidden="true"><img class="bgimg" src="images/6info.png" alt=""></div>
+      <p class="placed serif s24 cream ctr" style="--x:21; --y:1087; --w:640; --h:66;">吸菸紀錄</p>
+      </div>
+<div class="placed col-scroll" style="--x:660; --y:104; --w:600; --h:1080;">
+        <div class="col-scroll-inner" style="height:1400px">
+          <img class="bgimg" src="images/info2.PNG" alt="">
+          <p class="placed serif s36 navy" style="--x:52; --y:30; --w:121; --h:69;">您好，</p>
+          <p class="placed serif s36 navy js-member-name" style="--x:173; --y:30; --w:224; --h:69;">名字</p>
+          <hr class="placed rule navy-line" style="--x:50; --y:93; --w:500; --h:1;"></hr>
+          <div class="placed photo-box" style="--x:50; --y:115; --w:227; --h:160;" aria-hidden="true"><img class="bgimg" src="images/1info.PNG" alt=""></div>
+          <p class="placed serif s24 navy" style="--x:63; --y:127; --w:121; --h:69;">年齡</p>
+          <p class="placed serif s48 navy right" style="--x:63; --y:184; --w:121; --h:69;" data-stat="age">數字</p>
+          <p class="placed serif s24 navy" style="--x:190; --y:215; --w:121; --h:69;">歲</p>
+          <div class="placed photo-box" style="--x:323; --y:115; --w:227; --h:160;" aria-hidden="true"><img class="bgimg" src="images/1info.PNG" alt=""></div>
+          <p class="placed serif s24 navy" style="--x:336; --y:127; --w:121; --h:69;">菸齡</p>
+          <p class="placed serif s48 navy right" style="--x:352; --y:184; --w:121; --h:69;" data-stat="years">數字</p>
+          <p class="placed serif s24 navy" style="--x:479; --y:215; --w:121; --h:69;">年</p>
+          <p class="placed serif s24 navy" style="--x:52; --y:295; --w:471; --h:69;">你的吸菸習慣</p>
+          <div class="placed photo-box data-card" style="--x:50; --y:343; --w:500; --h:200;" id="card-habit"><img class="bgimg" src="images/1info.PNG" alt=""><div class="data-inner"></div></div>
+          <p class="placed serif s24 navy" style="--x:52; --y:563; --w:471; --h:69;">今日吸菸頻率</p>
+          <button type="button" id="add-record" class="placed add-record" style="--x:510; --y:565; --w:40; --h:40;" aria-label="新增一次吸菸紀錄" title="新增一次吸菸紀錄"></button>
+          <div class="placed photo-box data-card" style="--x:50; --y:615; --w:500; --h:200;" id="card-today"><img class="bgimg" src="images/1info.PNG" alt=""><div class="data-inner"></div></div>
+          <p class="placed serif s24 navy" style="--x:52; --y:833; --w:471; --h:69;">近一週吸菸紀錄</p>
+          <div class="placed photo-box data-card" style="--x:50; --y:888; --w:500; --h:200;" id="card-week"><img class="bgimg" src="images/1info.PNG" alt=""><div class="data-inner"></div></div>
+          <p class="placed serif s24 navy" style="--x:50; --y:1108; --w:212; --h:69;">菸品紀錄</p>
+          <div class="placed photo-box data-card" style="--x:52; --y:1163; --w:500; --h:200;" id="card-records"><img class="bgimg" src="images/1info.PNG" alt=""><div class="data-inner"></div></div>
         </div>
       </div>
-
-      <div class="panel panel-today">
-        <img class="placed photo panel-bg" style="--x:980; --y:133; --w:880; --h:400; object-position:center 85%;" src="images/資訊背景.jpg" alt="">
-        <h2 class="placed dashboard-label" style="--x:1008; --y:162; --w:471; --h:69;">今日吸菸頻率</h2>
-        <div id="today-stats" class="placed today-stats" style="--x:1008; --y:245; --w:824; --h:270;"></div>
+      <div class="policy dash-policy">
+      <div class="placed policy-band" style="--x:0; --y:1184; --w:1920; --h:104;" aria-hidden="true"><img class="bgimg" src="images/home2.PNG" alt=""></div>
+      <h2 class="placed serif s40 cream" style="--x:83; --y:1209; --w:471; --h:69;">注意事項</h2>
+      <p class="placed sans s24 lh40 cream" style="--x:364; --y:1197; --w:1488; --h:78;">依《菸害防制法》規定，未滿二十歲之人及孕婦，不得吸菸，亦不得供應菸品、指定菸品必要之組合元件、強迫、引誘或其他方式使孕婦或未滿二十歲之人吸菸。</p>
       </div>
-
-      <div class="panel panel-week">
-        <img class="placed photo panel-bg" style="--x:59; --y:555; --w:640; --h:300; object-position:center 70%;" src="images/資訊背景.jpg" alt="">
-        <h2 class="placed dashboard-label" style="--x:87; --y:579; --w:471; --h:69;">近一週吸菸紀錄</h2>
-        <div id="week-chart" class="placed week-chart" style="--x:87; --y:650; --w:584; --h:180;"></div>
-      </div>
-
-      <div class="panel panel-records">
-        <img class="placed photo panel-bg" style="--x:730; --y:555; --w:640; --h:300; object-position:center 90%;" src="images/資訊背景.jpg" alt="">
-        <h2 class="placed dashboard-label" style="--x:758; --y:579; --w:212; --h:69;">菸品紀錄</h2>
-        <button type="button" id="add-record" class="placed add-record" style="--x:1302; --y:593; --w:40; --h:40;" aria-label="新增紀錄"></button>
-        <div id="record-table" class="placed record-table" style="--x:758; --y:650; --w:584; --h:180;"></div>
-      </div>
-
-      <div class="panel panel-habit">
-        <img class="placed photo panel-bg" style="--x:1400; --y:555; --w:460; --h:300; object-position:center 50%;" src="images/資訊背景.jpg" alt="">
-        <h2 class="placed dashboard-label" style="--x:1428; --y:579; --w:268; --h:69;">你的吸菸習慣</h2>
-        <div id="habit-stats" class="placed habit-stats" style="--x:1428; --y:650; --w:404; --h:170;"></div>
-      </div>
-
-      <aside
-        class="placed dashboard-policy"
-        style="--x:59; --y:876; --w:1801; --h:104;"
-      >
-        <h2>注意事項</h2>
-
-        <p>
-          依《菸害防制法》規定，未滿二十歲之人及孕婦，不得吸菸，亦不得供應菸品、指定菸品必要之組合元件、強迫、引誘或其他方式使孕婦或未滿二十歲之人吸菸。
-        </p>
-      </aside>
-
-      <footer class="site-footer dashboard-footer"></footer>
+      <footer class="site-footer " style="top:1284px"><img class="bgimg" src="images/footer.PNG" alt=""></footer>
     </section>
 
+    <section id="faq" class="page doc-page" style="--page-h:1615" aria-label="常見問題" hidden>
+      <header class="site-header"></header>
+      <h1 class="placed serif s36 navy" style="--x:61; --y:150; --w:453; --h:66;">常見問題(FAQ)</h1>
+      <hr class="placed rule" style="--x:61; --y:215; --w:1769; --h:1;"></hr>
+      <div class="placed doc sans navy" style="--x:61; --y:225; --w:1769; --h:1286;">
+<!-- faq：內文 -->
+<h3>一、 智慧吸菸室功能與體驗</h3>
+<ol>
+  <li><strong>智慧吸菸室的「玻璃煙霧粒子效果」是如何運作的？對人體有害嗎？</strong> A：智慧吸菸室採用高解析度透明顯示玻璃與紅外線氣流感測技術。當煙霧飄向玻璃壁時，感測器會即時偵測氣流濃度與方向，並在玻璃表面觸發動態光影粒子特效，將原本令人困擾的煙霧轉化為視覺藝術。此技術僅為光學投影與感測互動，完全不會產生任何有害輻射或化學物質，請安心體驗。</li>
+  <li><strong>玻璃上顯示的「AQI 空氣品質」與「目前人數」是即時更新的嗎？</strong> A：是的，完全即時更新。智慧吸菸室內部配備工業級 PM2.5 空氣品質感測器與紅外線人流計數器，玻璃面板與網站地圖每 5 秒會同步更新一次數據。當艙內人數已達上限（例如 10/10 人）或 AQI 數值偏高時，系統會自動啟動強力負壓排煙並建議下一位使用者稍候進入。</li>
+  <li><strong>如何使用「智慧投屏」功能？需要下載額外的 App 嗎？</strong> A：不需要下載任何 App！只要登入本網站會員，進入智慧吸菸室後掃描玻璃面板上的專屬 QR Code，即可直接透過手機瀏覽器將網頁文章、新聞或短影音投射至智慧玻璃螢幕上觀看（離開吸菸室或超過單次使用時間後，連線會自動斷開以保護您的隱私）。</li>
+  <li><strong>智慧吸菸室會不會讓二手菸飄到外面影響路人？</strong> A：不會。智慧吸菸室採用「雙層氣密自動門」與「負壓循環過濾系統」，艙內氣壓略低於室外，確保開關門瞬間空氣只會往內流而不會往外溢散；排出的空氣皆經過 HEPA 濾網與活性碳多層淨化，達到室內空氣品質標準後才會排出。</li>
+</ol>
+<h3>二、 網站操作與會員功能</h3>
+<ol start="5">
+  <li><strong>不註冊會員也可以使用網站地圖搜尋吸菸室嗎？</strong> A：可以。所有訪客皆可免費使用網站首頁的地圖搜尋功能，查看附近合法公共吸菸區與智慧吸菸室的位置、開放時間及即時 AQI 空氣品質。註冊並登入會員後，則可額外解鎖「收藏常用吸菸室」、「智慧玻璃投屏」以及「個人吸菸持續時間紀錄」等進階功能。</li>
+  <li><strong>「吸菸持續時間紀錄」是如何計算的？</strong> A：當您在智慧吸菸室門口掃描會員條碼進入，或手動在網站上點擊「開始計時」時，系統便會記錄該次停留時間，並在離開時自動結算。您可以在「會員中心 ＞ 歷史紀錄」中查看每日、每週的吸菸頻率與總時長統計圖表，幫助您掌握自身習慣並適度節制。</li>
+  <li><strong>為什麼地圖上的某些吸菸室標示「Public」，有些標示「Smart」？</strong> A：</li>
+</ol>
+<ul class="flat">
+  <li>Smart（智慧吸菸室）：配備智慧顯示玻璃、煙霧粒子互動、負壓空氣清淨機及智慧投屏設備的科技吸菸艙，網站上可查看即時人數與 AQI 數值。</li>
+  <li>Public（公共吸菸區）：由政府機關、商場或車站設置的一般合法戶外吸菸區，網站僅提供地理位置與基本開放資訊，無即時人數感測功能。</li>
+</ul>
+<h3>三、 法律規範與安全限制</h3>
+<ol start="8">
+  <li><strong>智慧吸菸室裡面可以抽「電子煙」或「加熱菸」嗎？</strong> A：不可以。 依據台灣現行《菸害防制法》規定，全面禁止使用電子煙（類菸品）及未經衛生福利部健康風險評估審查通過之加熱式菸品。本平台合作的智慧吸菸室僅限使用合法紙菸，若於艙內違規使用電子煙，除觸犯法律可處新臺幣 2,000 元至 10,000 元罰鍰外，感測系統偵測異常煙霧成分亦會發出警報。</li>
+  <li><strong>未滿 20 歲可以註冊會員或進入智慧吸菸室嗎？</strong> A：嚴格禁止。 依台灣《菸害防制法》規定，未滿 20 歲者禁止吸菸。註冊本網站會員時必須進行年齡確認，進入部分智慧吸菸室亦需配合身分證件掃描驗證，未滿 20 歲者將無法使用相關服務。</li>
+  <li><strong>智慧吸菸室有開放時間限制嗎？晚上會關閉嗎？</strong> A：視各站點所在場域而定。設置於戶外廣場或轉運站周邊的智慧吸菸室多為 24 小時全天候開放（凌晨時段可能會進行例行性濾網清潔與消毒）；若設置於百貨商場或辦公大樓內的站點，則會配合該建築物的營業時間開放。建議出發前先在地圖上點擊該站點查看詳細營業時段。</li>
+</ol>
+<h3>四、 其他與問題回報</h3>
+<ol start="11">
+  <li><strong>如果發現某個吸菸室已經撤除、設備故障或環境髒亂，該怎麼回報？</strong> A：歡迎點擊地圖上該站點資訊卡中的「回報問題」按鈕，或透過網站最下方 Footer 的「聯絡我們」通知管理團隊，我們將盡快派員清潔維護並更新地圖圖資。</li>
+</ol>
+      </div>
+      <footer class="site-footer "><img class="bgimg" src="images/footer.PNG" alt=""></footer>
+    </section>
+
+    <section id="policy" class="page doc-page" style="--page-h:2030" aria-label="吸菸政策" hidden>
+      <header class="site-header"></header>
+      <h1 class="placed serif s36 navy" style="--x:61; --y:150; --w:453; --h:66;">吸菸政策</h1>
+      <hr class="placed rule" style="--x:61; --y:215; --w:1769; --h:1;"></hr>
+      <div class="placed doc sans navy" style="--x:61; --y:225; --w:1769; --h:1701;">
+<!-- policy：內文 -->
+<p>為落實中華民國《菸害防制法》規定，維護公共衛生、空氣品質及全體使用者之安全與權益，凡造訪本平台或進入合作之智慧吸菸室者，均應嚴格遵守以下吸菸政策與場地管理規範：</p>
+<h3 class="sm">一、 法定吸菸年齡限制（依菸害防制法第 16 條規定）</h3>
+<ol>
+  <li>未滿 20 歲禁止吸菸：依台灣現行《菸害防制法》規定，未滿 20 歲之人一律不得吸菸。</li>
+  <li>年齡驗證義務：進入智慧吸菸室或註冊本平台會員時，使用者應配合進行年齡確認。若對使用者年齡有疑慮時，場地管理人員或系統有權要求出示有效身分證明文件（如身分證、健保卡、駕照）；拒絕出示或未滿 20 歲者，將立即禁止進入並終止服務。</li>
+  <li>禁止供應菸品予未成年人：嚴禁任何使用者於吸菸室內外提供、轉讓或代購菸品、電子煙或加熱式菸品予未滿 20 歲之人。</li>
+</ol>
+<h3 class="sm">二、 菸品種類管制與禁止事項（依菸害防制法第 15 條規定）</h3>
+<ol>
+  <li>全面禁止電子煙（類菸品）：依台灣法律規定，全面禁止製造、輸入、販賣、供應、展示、廣告及使用電子煙（類菸品）及其組合元件。本平台所列之所有智慧吸菸室及公共吸菸區，均嚴禁使用任何形式之電子煙。</li>
+  <li>指定菸品（加熱菸）規範：未經衛生福利部健康風險評估審查核定通過之指定菸品（如未核准之加熱式菸品）及其必要之組合元件，依法禁止使用與攜入。</li>
+  <li>嚴禁違禁品與明火危險物：吸菸室內僅限使用合法紙菸及經核准之合法菸品，嚴禁吸食大麻、毒品或其他管制藥品，亦禁止攜帶易燃爆裂物或於菸灰缸外任意點火。</li>
+</ol>
+<h3 class="sm">三、 禁菸場所與吸菸區邊界規範（依菸害防制法第 18、19 條規定）</h3>
+<ol>
+  <li>嚴格區隔禁菸區：各級學校、醫療機構、大眾運輸工具及車站、文教機構、商場室內公共空間及政府公告之無菸人行道、騎樓等場所均屬全面禁菸區。</li>
+  <li>限於指定空間內吸菸：使用者僅得於地圖標示之合法吸菸區或智慧吸菸室「玻璃艙體內部」吸菸。請勿在吸菸室出入口處、排隊動線或門外周邊吞雲吐霧，避免二手菸外溢影響周邊行人。</li>
+</ol>
+<h3 class="sm">四、 智慧吸菸室場地使用與設備規範</h3>
+<p>為維持智慧吸菸室之高效空氣過濾效能與互動體驗，請遵守以下設備使用守則：</p>
+<ol>
+  <li>容留人數上限管制：每座智慧吸菸室均設有即時人數感測系統（如玻璃面板顯示之「目前人數 / 上限人數」）。當艙內人數已達上限時，請於艙外依序等候，切勿強行擠入，以免影響負壓排煙與空氣清淨效率。</li>
+  <li>隨手關門機制：進出智慧吸菸室時，請確認自動門已完全閉合，確保艙內維持負壓狀態，防止煙霧與異味逸散至外部公共空間。</li>
+  <li>玻璃互動與智慧投屏規範：</li>
+</ol>
+<p>(1) 艙體強化玻璃具備煙霧粒子感測互動效果與即時 AQI 空氣品質顯示功能，請勿以尖銳物品刮傷、撞擊或塗鴉玻璃表面。</p>
+<p>(2) 使用手機連線「智慧投屏」功能時，嚴禁投放色情、暴力、賭博、侵權、仇恨言論或任何違反台灣法律及善良風俗之影音內容；系統管理員有權隨時中斷違規連線並停權該帳號。</p>
+<ol start="4">
+  <li>個人吸菸時間紀錄與健康提醒：系統提供之「吸菸持續時間紀錄」僅供個人健康管理與習慣參考，當單次停留時間過長或艙內 AQI 數值偏高時，玻璃面板將發出提醒通知，建議適度休息並離開艙體。</li>
+  <li>環境清潔維護：菸蒂與菸灰請確實熄滅後投入專用滅菸桶及菸灰缸內，嚴禁隨地丟棄菸蒂、吐痰或遺留飲料罐等垃圾。</li>
+</ol>
+<h3 class="sm">五、 違規罰則與法律責任（依菸害防制法第 40 條規定）</h3>
+<ol>
+  <li>法定行政罰鍰：</li>
+</ol>
+<p>(1) 於禁菸場所（包含吸菸室法定範圍外）吸菸者，依《菸害防制法》規定，處新臺幣 2,000 元以上 10,000 元以下罰鍰。</p>
+<p>(2) 使用電子煙或未經核准之指定菸品者，處新臺幣 2,000 元以上 10,000 元以下罰鍰。</p>
+<p>(3) 未滿 20 歲吸菸者，依法令其接受戒菸教育；無正當理由未依通知接受戒菸教育者，處新臺幣 2,000 元以上 10,000 元以下罰鍰，並按次處罰（行為人為未成年人者，處罰其父母或監護人）。</p>
+<p>(4) 供應菸品予未滿 20 歲者，處新臺幣 10,000 元以上 250,000 元以下罰鍰。</p>
+<ol start="2">
+  <li>損害賠償與場地黑名單：凡故意破壞智慧吸菸室玻璃面板、空氣清淨設備、感測器或惡意佔用空間者，除須照價賠償設備修繕費用外，本平台將永久停權其會員資格並依法報警處理。</li>
+</ol>
+<h3 class="sm">六、 健康警語</h3>
+<p>(1) 吸菸有害健康，會導致癌症、心臟血管疾病及肺氣腫。</p>
+<p>(2) 孕婦吸菸易導致胎兒早產及體重不足。</p>
+<p>(3) 戒菸可減少健康的危害。免費戒菸專線：0800-63-63-63。</p>
+      </div>
+      <footer class="site-footer "><img class="bgimg" src="images/footer.PNG" alt=""></footer>
+    </section>
+
+    <section id="privacy" class="page doc-page" style="--page-h:2954" aria-label="隱私權政策" hidden>
+      <header class="site-header"></header>
+      <h1 class="placed serif s36 navy" style="--x:61; --y:150; --w:453; --h:66;">隱私權政策</h1>
+      <hr class="placed rule" style="--x:61; --y:215; --w:1769; --h:1;"></hr>
+      <div class="placed doc sans navy" style="--x:61; --y:225; --w:1769; --h:2625;">
+<!-- privacy：內文 -->
+<p>為了讓您能夠安心使用本網站的各項服務與資訊，特此向您說明本網站的隱私權保護政策，以保障您的權益，請您詳閱下列內容：</p>
+<h3 class="sm">一、 隱私權保護政策的適用範圍</h3>
+<ol>
+  <li>本隱私權保護政策內容，包括本網站如何處理在您使用網站服務（包含但不限於地圖查詢、智慧吸菸室即時資訊、會員註冊、吸菸紀錄追蹤與投屏互動等）時收集到的個人識別資料。</li>
+  <li>本隱私權保護政策不適用於本網站以外的相關連結網站，也不適用於非本網站所委託或參與管理的人員。</li>
+</ol>
+<h3 class="sm">二、 個人資料蒐集之目的、類別與告知事項（依個人資料保護法第 8 條規定）</h3>
+<p>當您造訪本網站或使用本網站所提供之功能服務時，我們將視該服務功能性質，請您提供必要的個人資料，並在下列特定目的範圍內處理及利用您的個人資料；非經您書面或電子形式明確同意，本網站不會將個人資料用於其他用途：</p>
+<ol>
+  <li>蒐集之個人資料類別：</li>
+</ol>
+<p>(1) 辨識個人者（代號：C001）：如會員姓名、暱稱、電子郵件地址（Email）、聯絡電話、社群帳號綁定資訊、網路平台申請之帳號。</p>
+<p>(2) 個人描述（代號：C011）：如出生年月日（用於確認是否符合法定吸菸年齡限制）。</p>
+<p>(3) 地理位置與設備資訊：當您開啟「附近吸菸室」地圖定位功能時，系統經您授權後取得之即時 GPS 經緯度位置（僅用於計算距離與路線導航，不會長期追蹤您的移動軌跡）。</p>
+<p>(4) 系統使用與互動紀錄：於一般瀏覽或使用智慧吸菸室服務時，伺服器與感測設備會自動記錄相關行徑，包括您使用連線設備的 IP 位址、使用時間、使用的瀏覽器類型、點選資料紀錄、智慧投屏連線識別碼，以及您個人帳號下的吸菸持續時間統計數據，做為我們增進網站服務與空間品質之參考依據，此記錄僅供內部系統運行與去識別化統計應用，決不對外公佈個人隱私。</p>
+<ol start="2">
+  <li>不提供個人資料所致權益之影響：
+    <ul>
+      <li>您得自由選擇是否提供相關個人資料，惟您若拒絕提供註冊或服務所需之必要資料（例如年齡驗證資訊或電子信箱），本網站將無法完成會員註冊程序，亦可能導致您無法使用個人化吸菸紀錄、智慧投屏或收藏站點等完整功能。</li>
+    </ul>
+  </li>
+</ol>
+<h3 class="sm">三、 個人資料利用之期間、地區、對象及方式</h3>
+<ol>
+  <li>利用期間：於本網站營運存續期間、您會員資格有效期間、個人資料蒐集之特定目的存續期間，或依相關法令規定（如稅法、商業會計法等）及執行業務所必須之保存期間內。</li>
+  <li>利用地區：中華民國（台灣）境內，以及本網站雲端伺服器與技術支援服務所在之地區（如美國、日本或新加坡等符合資安標準之雲端資料中心）。</li>
+  <li>利用對象：本網站營運團隊、受本網站委託提供系統維護、雲端主機託管、地圖 API 服務、數據分析之協力廠商，以及依法有權調查之司法或政府機關。</li>
+  <li>利用方式：以自動化機器（如電子檔案、雲端資料庫）或其他非自動化之利用方式，進行符合個資法規定之蒐集、處理、國際傳輸與利用。</li>
+</ol>
+<h3 class="sm">四、 資料之保護與資訊安全機制</h3>
+<ol>
+  <li>本網站主機均設有防火牆（Firewall）、防毒系統、SSL/TLS 加密傳輸協定（HTTPS）等相關資訊安全設備及必要的安全防護措施，加以保護網站及您的個人資料。</li>
+  <li>我們對您的個人資料採用嚴格的存取權限控管，只由經過授權的人員才能接觸您的個人資料，相關處理人員皆簽有保密合約，如有違反保密義務者，將會受到相關的法律處分。</li>
+  <li>如因業務需要有必要委託其他單位提供服務時，本網站亦會嚴格要求其遵守保密義務，並且採取必要檢查程序以確定其將確實遵守。</li>
+  <li>若不幸發生違反個人資料保護法之資安事故，本網站將立即啟動緊急應變機制，並依規定進行內部通報與通知受影響之當事人。</li>
+</ol>
+<h3 class="sm">五、 網站對外的相關連結</h3>
+<p>本網站的網頁可能提供其他網站或第三方服務（例如地圖導航、政府禁菸法規公告、社群媒體等）的網路連結，您也可經由本網站所提供的連結，點選進入其他網站。但該連結網站不適用本網站的隱私權保護政策，您必須參考該連結網站中的隱私權保護政策。</p>
+<h3 class="sm">六、 與第三人共用個人資料之政策</h3>
+<p>本網站絕不會提供、交換、出租或出售任何您的個人資料給其他個人、團體、私人企業或公務機關，但有法律依據或合約義務者，不在此限。前項但書之情形包括但不限於：</p>
+<ol>
+  <li>經由您書面或電子形式明確同意。</li>
+  <li>法律明文規定（例如配合菸害防制法主管機關之合法稽查）。</li>
+  <li>為免除您生命、身體、自由或財產上之危險。</li>
+  <li>與公務機關或學術研究機構合作，基於公共利益為統計或學術研究（如空氣品質與公共空間使用率分析）而有必要，且資料經過提供者處理或蒐集者依其揭露方式無從識別特定之當事人。</li>
+  <li>當您在網站或智慧吸菸室內的行為，違反服務條款或可能損害或妨礙網站與其他使用者權益，或導致任何人遭受損害時，經本網站管理單位研析揭露您的個人資料是為了辨識、聯絡或採取法律行動所必要者。</li>
+  <li>有利於您的權益。</li>
+  <li>本網站委託廠商協助蒐集、處理或利用您的個人資料時，將對委外廠商或個人善盡監督管理之責。</li>
+</ol>
+<h3 class="sm">七、 Cookie 與追蹤技術之使用</h3>
+<ol>
+  <li>為了提供您最佳的個人化服務（例如維持會員登入狀態、記住您的地圖偏好設定），本網站會在您的電腦或行動裝置中放置並取用我們的 Cookie 或 LocalStorage 技術。</li>
+  <li>若您不願接受 Cookie 的寫入，您可在您使用的瀏覽器功能項中設定隱私權等級為高，即可拒絕 Cookie 的寫入，但可能會導致網站某些功能（如自動登入、偏好記憶）無法正常執行。</li>
+</ol>
+<h3 class="sm">八、 當事人權利行使（依個人資料保護法第 3 條規定）</h3>
+<p>就本網站所保有之您的個人資料，您得隨時向本網站行使下列法定權利：</p>
+<ol>
+  <li>查詢或請求閱覽。</li>
+  <li>請求製給複製本（本網站得依法酌收必要之成本費用）。</li>
+  <li>請求補充或更正。</li>
+  <li>請求停止蒐集、處理或利用。</li>
+  <li>請求刪除您的會員帳號及相關個人資料（註：一旦帳號刪除，過往累積之吸菸持續時間紀錄與個人設定將一併永久移除且無法復原）。</li>
+</ol>
+<h3 class="sm">九、 隱私權保護政策之修正與聯繫管道</h3>
+<ol>
+  <li>本網站隱私權保護政策將因應社會環境、科技發展及台灣相關法令規定之修正而隨時進行調整，修正後的條款將刊登於本網站並標示最後更新日期，不另行個別通知。</li>
+  <li>若您對本網站之隱私權政策有任何疑問，或欲行使上述第八條之個人資料權利，請透過本網站頁尾（Footer）之「聯絡我們」表單或客服信箱與我們的個資保護窗口聯繫，我們將於收悉後儘速為您處理。</li>
+</ol>
+<p>最後更新日期：2026 年 11 月 28 日</p>
+      </div>
+      <footer class="site-footer "><img class="bgimg" src="images/footer.PNG" alt=""></footer>
+    </section>
   </main>
 
-
-  <!-- ================= 共用頁首範本 ================= -->
-
   <template id="header-template">
-    <nav class="header-navigation" aria-label="主導覽">
-      <a class="header-logo" href="#home" aria-label="回到首頁">
-        <img src="images/淺色橫式字.PNG" alt="SMOKY GLASS">
-      </a>
-
-      <a class="header-login" href="#login">登入</a>
-      <a class="header-register" href="#login">註冊</a>
-
-      <button
-        class="menu-button"
-        type="button"
-        aria-label="開啟選單"
-        aria-expanded="false"
-      >
-        <span></span>
-        <span></span>
-        <span></span>
-      </button>
-    </nav>
-
+    <img class="bgimg" src="images/header.PNG" alt="">
+    <a class="logo" href="#home" aria-label="回到首頁"><img src="images/logo.PNG" alt="SMOKY GLASS"></a>
+    <a class="nav-link nav-login" href="#login">登入</a>
+    <a class="nav-link nav-register" href="#login">註冊</a>
+    <button class="menu-button" type="button" aria-label="開啟選單" aria-expanded="false"><span></span><span></span><span></span></button>
     <nav class="menu-panel" aria-label="選單" hidden>
-      <a href="#home" data-scroll-target="home-map">
-        附近吸菸室
-      </a>
-
-      <a href="#dashboard">
-        會員資訊
-      </a>
-
-      <a href="#home" data-scroll-target="home-policy">
-        吸菸政策
-      </a>
-
-      <button type="button" data-action="settings">
-        設定
-      </button>
+      <a href="#home" data-scroll-target="home-map">附近吸菸室</a>
+      <a href="#dashboard">會員資訊</a>
+      <a href="#policy">吸菸政策</a>
+      <button type="button" data-action="settings">設定</button>
     </nav>
   </template>
-
-
-  <!-- ================= 共用頁尾範本 ================= -->
 
   <template id="footer-template">
     <div class="footer-links">
       <span>關於我們</span>
-      <span>常見問題</span>
-      <span>聯絡我們</span>
-      <span>隱私權政策</span>
+      <a href="#faq">常見問題</a>
+      <a href="#contact">聯絡我們</a>
+      <a href="#privacy">隱私權政策</a>
     </div>
   </template>
-
 </body>
 </html>
