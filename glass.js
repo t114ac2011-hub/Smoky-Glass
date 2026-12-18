@@ -17,7 +17,8 @@
   let serialMsg = "", serialLines = 0, serialLast = "", sensor = null, sensorActive = false, serialPort = null, serialReader = null,
     w = 0, h = 0, glass = null, particles = [], pointer = null, auto = false, paused = false, last = 0, time = 0, carry = 0, visible = false;
   /* AI 粒子配方 */
-  let base = null, variant = null, emitting = false, emitT = 0, appliedAt = null, genTimer = null;
+  /* mode：mine＝測驗結果的專屬效果（預設，固定不變）；random＝隨機生成（每次噴煙都換新效果） */
+  let base = null, variant = null, mineVariant = null, mode = "mine", emitting = false, emitT = 0, appliedAt = null, genTimer = null;
 
   const noise = document.createElement("canvas"); noise.width = noise.height = 160;
   { const nx = noise.getContext("2d"), data = nx.createImageData(160, 160); for (let i = 0; i < data.data.length; i += 4) { const v = Math.random() * 255; data.data.set([v, v, v, 32], i); } nx.putImageData(data, 0, 0); }
@@ -56,7 +57,6 @@
     $("panel").setAttribute("aria-expanded", String(!off));
   };
   $("auto").onclick = () => { auto = !auto; $("auto").textContent = auto ? "停止演出" : "自動演出"; $("auto").setAttribute("aria-pressed", String(auto)); };
-  $("pause").onclick = () => { paused = !paused; $("pause").textContent = paused ? "繼續" : "暫停"; $("pause").setAttribute("aria-pressed", String(paused)); };
   $("clear").onclick = () => { particles = []; carry = 0; };
 
   async function toggleFullscreen() {
@@ -80,15 +80,37 @@
     clearTimeout(genTimer);
     genTimer = setTimeout(() => el.classList.remove("show"), 2600);
   }
-  function newVariant() {
-    variant = M.variant(base);
+  function showVariant(label) {
     if (window.SGRenderRecipe) window.SGRenderRecipe(variant, $("variant"), $("swatches"), $("tags"));
-    showGen(`AI 生成 #${variant.n} · ${variant.name}`);
+    showGen(label);
   }
+  function renderMode() {
+    const rnd = mode === "random";
+    const btn = $("random");
+    btn.textContent = rnd ? "回到我的效果" : "隨機生成";
+    btn.setAttribute("aria-pressed", String(rnd));
+    btn.classList.toggle("primary", rnd);
+    const moodName = base && !base.random ? `${base.mood.name}${base.mood.mixRatio >= 25 ? " × " + base.mood.mix : ""}` : "";
+    $("mood").textContent = rnd ? "隨機生成中：每次噴煙都會換一種新效果"
+      : base && base.random ? "預設效果（還沒做心情測驗）" : `我的效果 · ${moodName}`;
+  }
+  /* 隨機生成：從隨機的心情產生一種全新的粒子 */
+  function newRandom() {
+    variant = M.variant(M.randomBase());
+    showVariant(`隨機生成 #${variant.n} · ${variant.name}`);
+  }
+  function useMine() {
+    variant = mineVariant;
+    showVariant(`我的效果 · ${variant.name}`);
+  }
+  $("random").onclick = () => {
+    mode = mode === "mine" ? "random" : "mine";
+    if (mode === "random") { newRandom(); variant.used = false; } else useMine();
+    renderMode();
+  };
   function applyBase(b) {
     base = b;
-    appliedAt = b.created;
-    $("mood").textContent = b.random ? "隨機心情（還沒做心情測驗）" : `${b.mood.name}${b.mood.mixRatio >= 25 ? " × " + b.mood.mix : ""}`;
+    appliedAt = `${b.created}-${b.variant ? b.variant.n : ""}`;
     if (!camWant) {
       const mid = (r) => (r[0] + r[1]) / 2;
       $("motion").value = b.motion;
@@ -96,10 +118,12 @@
       setSlider("density", mid(b.density));
       setSlider("speed", mid(b.speed));
     }
-    newVariant();
-    variant.used = false;
+    /* 測驗結果頁看到的效果，就是這裡的預設效果 */
+    mineVariant = b.variant && b.variant.types ? b.variant : M.variant(b);
+    mode = "mine";
+    useMine();
+    renderMode();
   }
-  $("reroll").onclick = () => { newVariant(); variant.used = false; };
 
   /* ================= Arduino / Web Serial ================= */
   const serialBtn = $("serial");
@@ -172,27 +196,82 @@
   }
 
   /* ================= 鏡頭追蹤（camara.py → WebSocket） ================= */
+  /* 鏡頭來源：browser＝瀏覽器直接開這台電腦的鏡頭（tracker.js）；python＝原本的 camara.py */
   const camBtn = $("cam"), camLock = () => camWant && $("clock").checked, mon = $("mon"), mx = mon.getContext("2d");
-  let camWant = false, camWs = null, cam = null, camOn = false, camStatus = "", camLevel = .15;
-  function camConnect() {
+  let camWant = false, camWs = null, cam = null, camOn = false, camStatus = "", camLevel = .15, camMode = null, camLoading = "", camErr = "";
+  const SRC_KEY = "smokyGlassCamSource", DEV_KEY = "smokyGlassCamDevice";
+  const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+  if (lsGet(SRC_KEY) === "python") $("csrc").value = "python";
+  const camActive = () => camMode === "python" ? !!(camWs && camWs.readyState === 1) : camMode === "browser" ? !!(window.SGTracker && SGTracker.isRunning()) : false;
+  const setCamBtn = (text, on) => { camBtn.textContent = text; camBtn.classList.toggle("primary", on); };
+  function camSrcUI() {
+    const b = $("csrc").value === "browser";
+    $("cdev-wrap").hidden = !b;
+    $("camSrcHint").textContent = camErr || (b
+      ? "直接使用這台電腦的鏡頭（一般網路攝影機、筆電鏡頭、外接 USB 鏡頭都可以），不用安裝 Python。第一次連接要下載約 40MB 的模型。"
+      : "先執行 camera/camara.py 再按連接。可用 camara.py 1 指定鏡頭編號，或 camara.py http://手機IP:4747/video 使用手機鏡頭。");
+  }
+  async function refreshDevices() {
+    if (!window.SGTracker) return;
+    const sel = $("cdev"), want = sel.value || lsGet(DEV_KEY) || "";
+    let list = [];
+    try { list = await SGTracker.listCameras(); } catch {}
+    sel.replaceChildren(new Option("預設鏡頭", ""), ...list.map((d) => new Option(d.label, d.id)));
+    sel.value = list.some((d) => d.id === want) ? want : "";
+  }
+  function camConnectPython() {
     if (camWs) return;
+    camMode = "python";
     camWs = new WebSocket("ws://localhost:8765");
-    camWs.onopen = () => { camBtn.textContent = "中斷鏡頭追蹤"; camBtn.classList.add("primary"); };
+    camWs.onopen = () => setCamBtn("中斷鏡頭追蹤", true);
     camWs.onmessage = (e) => { try { cam = JSON.parse(e.data); cam.t = performance.now(); } catch {} };
     camWs.onclose = () => {
       camWs = null; cam = null;
-      if (camWant) { camBtn.textContent = "鏡頭重新連線中…"; setTimeout(camConnect, 1000); }
-      else { camBtn.textContent = "連接鏡頭追蹤"; camBtn.classList.remove("primary"); }
+      if (camWant && camMode === "python") { setCamBtn("等待 camara.py…", true); setTimeout(() => { if (camWant && camMode === "python") camConnectPython(); }, 1000); }
+      else if (!camWant) setCamBtn("連接鏡頭追蹤", false);
     };
     camWs.onerror = () => { camWs && camWs.close(); };
   }
+  async function camStartBrowser() {
+    if (!window.SGTracker) return;
+    camMode = "browser"; camErr = ""; camSrcUI();
+    setCamBtn("鏡頭啟動中…", true);
+    try {
+      await SGTracker.start($("cdev").value || null, (d) => { cam = d; cam.t = performance.now(); }, (s) => { camLoading = s; if (s) setCamBtn(s.startsWith("載入") ? "載入模型中…" : s, true); });
+      camLoading = "";
+      if (!camWant || camMode !== "browser") { SGTracker.stop(); return; }
+      setCamBtn("中斷鏡頭追蹤", true);
+      refreshDevices();
+    } catch (e) {
+      console.error(e);
+      SGTracker.stop();
+      camWant = false; camMode = null; camLoading = "";
+      camErr = e.name === "NotAllowedError" ? "鏡頭權限被拒絕，請在網址列允許使用鏡頭。" :
+        e.name === "NotReadableError" ? "鏡頭被其他程式佔用（例如 camara.py 或掃臉頁），請關閉後再試。" :
+        e.name === "OverconstrainedError" || e.name === "NotFoundError" ? "找不到選擇的鏡頭，請改選其他鏡頭。" : "鏡頭追蹤啟動失敗：" + e.message;
+      camSrcUI();
+      setCamBtn("連接鏡頭追蹤", false);
+      for (const id of ["radius", "density", "speed"]) $(id).disabled = false;
+    }
+  }
+  function camConnect() { if ($("csrc").value === "browser") camStartBrowser(); else camConnectPython(); }
+  function camDisconnect() {
+    const mode = camMode;
+    camMode = null; cam = null; camLoading = "";
+    if (mode === "python" && camWs) camWs.close();
+    if (mode === "browser" && window.SGTracker) SGTracker.stop();
+  }
   camBtn.onclick = () => {
     camWant = !camWant;
+    camErr = ""; camSrcUI();
     if (camWant) camConnect();
-    else if (camWs) camWs.close();
-    else { camBtn.textContent = "連接鏡頭追蹤"; camBtn.classList.remove("primary"); }
-    if (!camWant) for (const id of ["radius", "density", "speed"]) $(id).disabled = false;
+    else { camDisconnect(); setCamBtn("連接鏡頭追蹤", false); for (const id of ["radius", "density", "speed"]) $(id).disabled = false; }
   };
+  /* 換來源或換鏡頭時，若正在追蹤就自動重新連線 */
+  $("csrc").onchange = () => { lsSet(SRC_KEY, $("csrc").value); camErr = ""; camSrcUI(); if (camWant) { camDisconnect(); camConnect(); } };
+  $("cdev").onchange = () => { lsSet(DEV_KEY, $("cdev").value); if (camWant && camMode === "browser") { camDisconnect(); camConnect(); } };
+  camSrcUI();
   function camLabels() {
     $("crefOut").value = (+$("cref").value / 100).toFixed(2);
     $("ctolOut").value = "±" + $("ctol").value + "%";
@@ -206,7 +285,7 @@
   $("ccal").onclick = () => { if (cam && cam.head && cam.head.present) { $("cref").value = Math.round(cam.head.size * 100); camLabels(); } };
   function camEval() {
     camOn = false; camStatus = "";
-    if (!cam || performance.now() - cam.t > 500) { $("craw").value = "—"; camStatus = camWs ? "沒有資料" : ""; return; }
+    if (!cam || performance.now() - cam.t > 500) { $("craw").value = "—"; camStatus = camWant ? (camLoading || "沒有資料") : ""; return; }
     const hd = cam.head, ref = +$("cref").value / 100, tol = +$("ctol").value / 100;
     if (!(hd && hd.present)) { $("craw").value = "沒看到臉"; camStatus = "沒看到臉"; return; }
     const lo = ref * (1 - tol), hi = ref * (1 + tol), st = hd.size < lo ? "太遠，請靠近" : hd.size > hi ? "太近，請退後" : "距離剛好";
@@ -265,7 +344,7 @@
       }
     } else {
       mx.fillStyle = "rgba(255,245,237,.6)"; mx.font = "15px system-ui,sans-serif"; mx.textAlign = "center";
-      mx.fillText(camWs ? "等待鏡頭資料…" : "尚未連接鏡頭追蹤", W / 2, H / 2);
+      mx.fillText(camWant ? (camLoading ? "載入模型中…" : "等待鏡頭資料…") : "尚未連接鏡頭追蹤", W / 2, H / 2);
     }
     const hv = Math.min(1, heat / +$("cfull").value);
     mx.fillStyle = "rgba(255,245,237,.18)"; mx.fillRect(0, H - 6, W, 6);
@@ -296,8 +375,11 @@
 
       /* 每一次「開始噴煙」都重新生成粒子；連續噴超過 10 秒也換一次 */
       const isEmit = inside(p);
-      if (isEmit && !emitting) { if (variant.used) newVariant(); variant.used = true; emitT = 0; }
-      if (isEmit) { emitT += dt; if (emitT > 10) { newVariant(); variant.used = true; emitT = 0; } }
+      /* 隨機生成模式：每一次「開始噴煙」都換新效果；連續噴超過 10 秒也換一次 */
+      if (mode === "random") {
+        if (isEmit && !emitting) { if (variant.used) newRandom(); variant.used = true; emitT = 0; }
+        if (isEmit) { emitT += dt; if (emitT > 10) { newRandom(); variant.used = true; emitT = 0; } }
+      }
       emitting = isEmit;
 
       if (isEmit) {
@@ -345,7 +427,7 @@
       " · " + particles.length + " particles" +
       (serialPort ? " · 序列埠已連線，收到 " + serialLines + " 行" + (serialLast ? "，最新：「" + serialLast + "」" : "") : "") +
       (serialMsg ? " · " + serialMsg : "") +
-      (camWs && camWs.readyState === 1 ? " · 鏡頭：" + (camStatus || "沒有資料") : "");
+      (camActive() ? " · 鏡頭：" + (camStatus || "沒有資料") : "");
   }
   requestAnimationFrame(frame);
 
@@ -355,14 +437,22 @@
     const name = (() => { try { return sessionStorage.getItem("smokyGlassMemberName"); } catch { return null; } })();
     $("hello").textContent = name ? `${name}，按住滑鼠或觸碰玻璃，注入煙霧。` : "按住滑鼠或觸碰玻璃，注入煙霧。";
     const saved = M.load();
-    if (saved && saved.created !== appliedAt) applyBase(saved);
+    if (saved && `${saved.created}-${saved.variant ? saved.variant.n : ""}` !== appliedAt) applyBase(saved);
     else if (!base) applyBase(M.randomBase());
     glass = null; w = 0;
     requestAnimationFrame(resize);
+    refreshDevices();
+    /* 回到這頁時，若之前開著瀏覽器鏡頭追蹤就重新開啟 */
+    if (camWant && $("csrc").value === "browser" && !camMode) camStartBrowser();
   }
   document.addEventListener("sg:page", (e) => {
     if (e.detail === "glass") onEnter();
-    else { visible = false; pointer = null; if (document.fullscreenElement === stage) document.exitFullscreen().catch(() => {}); }
+    else {
+      visible = false; pointer = null;
+      if (document.fullscreenElement === stage) document.exitFullscreen().catch(() => {});
+      /* 離開時釋放瀏覽器鏡頭，讓掃臉頁可以使用 */
+      if (camMode === "browser") camDisconnect();
+    }
   });
   if (!page.hidden) onEnter();
 })();

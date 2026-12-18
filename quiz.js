@@ -122,8 +122,11 @@
   }
   window.SGRenderRecipe = renderRecipe;
 
+  /* 目前看到的效果會存起來，成為煙霧玻璃頁的預設效果 */
   function reroll() {
     variant = M.variant(base);
+    base.variant = variant;
+    M.save(base);
     renderRecipe(variant, $("q-variant"), $("q-swatches"), $("q-tags"));
     parts = [];
   }

@@ -16,6 +16,7 @@
   <script src="particles.js" defer></script>
   <script src="face.js" defer></script>
   <script src="quiz.js" defer></script>
+  <script src="tracker.js" defer></script>
   <script src="glass.js" defer></script>
   <script src="settings.js" defer></script>
   <noscript><style>.loader { display: none !important; } html.is-loading body { overflow: visible; }</style></noscript>
@@ -467,7 +468,7 @@
               <div class="sg-tags" id="q-tags"></div>
             </div>
             <div class="sg-bars" id="q-axes"></div>
-            <button type="button" class="sg-btn primary wide" id="q-go">進入煙霧玻璃</button>
+            <button type="button" class="sg-btn primary wide" id="q-go">用這個效果進入煙霧玻璃</button>
             <div class="sg-row">
               <button type="button" class="sg-btn" id="q-reroll">重新生成粒子</button>
               <button type="button" class="sg-btn" id="q-retake">重新測驗</button>
@@ -485,7 +486,7 @@
         <div class="sg-intro">
           <div class="sg-eyebrow">STEP 03 / 煙霧與玻璃</div>
           <h1 class="sg-title">讓每一次觸碰，留下流動的痕跡。</h1>
-          <p class="sg-lead"><span id="g-hello">按住滑鼠或觸碰玻璃，注入煙霧。</span>每一次噴出的煙，AI 都會依照你的心情重新生成一種粒子，凝結在玻璃上久久不散。</p>
+          <p class="sg-lead"><span id="g-hello">按住滑鼠或觸碰玻璃，注入煙霧。</span>煙霧會化成你在心情測驗得到的專屬粒子，凝結在玻璃上久久不散；想換換口味，就按「隨機生成」。</p>
         </div>
 
         <div class="sg-toolbar">
@@ -515,7 +516,6 @@
                 <div class="sg-tags" id="g-tags"></div>
               </div>
               <div class="sg-row">
-                <button type="button" class="sg-btn light" id="g-reroll">重新生成</button>
                 <a class="sg-btn light" href="#quiz">重新測驗</a>
               </div>
               <label for="g-motion">演出動態</label><select id="g-motion"><option value="radial">四面擴散</option><option value="swirl">旋渦流動</option><option value="rise">向上蒸騰</option><option value="pulse">呼吸爆發</option></select>
@@ -530,7 +530,7 @@
               <label for="g-frost">磨砂強度 <output id="g-frostOut"></output></label><input id="g-frost" type="range" min="10" max="100" value="80">
             </details>
 
-            <details><summary>03 / 展示操作</summary><p>按住／拖曳以連續噴霧；放開停止輸入。每次重新開始噴霧都會生成新的粒子。離開玻璃停止生成。暫停可保留畫面。</p></details>
+            <details><summary>03 / 展示操作</summary><p>按住／拖曳以連續噴霧；放開停止輸入。離開玻璃停止生成。一開始會使用心情測驗得到的「我的效果」；按「隨機生成」後，每次噴煙都會換一種新效果，再按「回到我的效果」即可換回。</p></details>
 
             <details><summary>04 / Arduino 感測</summary>
               <p id="g-serialHint">USB 連接 Arduino，每行送出「v」或「x,y,v」。v 為感測值，x、y 為 0~1 位置。</p>
@@ -542,7 +542,11 @@
             </details>
 
             <details><summary>05 / 鏡頭追蹤</summary>
-              <p id="g-camHint">先執行 camara.py 再按連接。臉在參考距離內、手在頭的下方且差距不太大時，煙霧會像「自動演出」一樣自己出現。每次進入條件算一次觸發並加分，條件不成立時分數才會遞減。連接鏡頭後，分數越高，煙霧半徑、生成密度、流動速度會從最小值一路拉到最大值（這三個滑桿會自動移動）。</p>
+              <label for="g-csrc">鏡頭來源</label>
+              <select id="g-csrc"><option value="browser">這台電腦的鏡頭（瀏覽器，免安裝）</option><option value="python">camara.py（原本的 Python 方式）</option></select>
+              <div id="g-cdev-wrap"><label for="g-cdev">選擇鏡頭</label><select id="g-cdev"><option value="">預設鏡頭</option></select></div>
+              <p id="g-camSrcHint"></p>
+              <p id="g-camHint">臉在參考距離內、手在頭的下方且差距不太大時，煙霧會像「自動演出」一樣自己出現。每次進入條件算一次觸發並加分，條件不成立時分數才會遞減。連接鏡頭後，分數越高，煙霧半徑、生成密度、流動速度會從最小值一路拉到最大值（這三個滑桿會自動移動）。</p>
               <button id="g-cam" class="sg-btn light wide" type="button">連接鏡頭追蹤</button>
               <label class="sg-check light"><input type="checkbox" id="g-clock" checked> 鏡頭連線時，只有符合條件才發煙（停用滑鼠、Arduino、自動演出）</label>
               <canvas id="g-mon" width="320" height="240" aria-label="鏡頭動作預覽，顯示偵測到的頭與手"></canvas>
@@ -559,7 +563,7 @@
 
             <div class="sg-actions">
               <button class="sg-btn light primary" id="g-auto" type="button" aria-pressed="false">自動演出</button>
-              <button class="sg-btn light" id="g-pause" type="button" aria-pressed="false">暫停</button>
+              <button class="sg-btn light" id="g-random" type="button" aria-pressed="false">隨機生成</button>
               <button class="sg-btn light" id="g-clear" type="button">清除</button>
               <button class="sg-btn light" id="g-fullscreen" type="button">全螢幕</button>
             </div>
