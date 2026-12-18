@@ -153,7 +153,8 @@ function fitPageToWindow() {
   /* 手機版（820px 以下）改用自適應排版；會員資料中間欄（600px 寬）縮放到手機寬度 */
   const isMobile = window.matchMedia("(max-width: 820px)").matches;
   document.documentElement.style.setProperty("--mz", String(width / 600));
-  const zoom = isMobile ? "1" : String(width / DESIGN_WIDTH);
+  /* 煙霧玻璃全螢幕時不縮放，讓玻璃鋪滿螢幕 */
+  const zoom = isMobile || document.fullscreenElement ? "1" : String(width / DESIGN_WIDTH);
   if (app.style.zoom !== zoom) app.style.zoom = zoom;
 }
 let frame = null;
@@ -175,8 +176,14 @@ function closeMenus() {
 }
 
 /* ================= 頁面切換（網址 #hash） ================= */
+const AGE_KEY = "smokyGlassAgeOK";
+const AGE_GATED = new Set(["face", "quiz", "glass"]);
 function renderPage() {
-  const id = validPageIds.has(location.hash.slice(1)) ? location.hash.slice(1) : "age";
+  let id = validPageIds.has(location.hash.slice(1)) ? location.hash.slice(1) : "age";
+  /* 掃臉、測驗、煙霧玻璃需要先通過年齡確認 */
+  let ageOK = false;
+  try { ageOK = sessionStorage.getItem(AGE_KEY) === "1"; } catch {}
+  if (AGE_GATED.has(id) && !ageOK) id = "age";
   pages.forEach((p) => (p.hidden = p.id !== id));
   closeMenus();
   fitPageToWindow();
@@ -190,6 +197,8 @@ function renderPage() {
       target.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   }));
+  /* 通知掃臉／測驗／煙霧玻璃頁目前在哪一頁 */
+  document.dispatchEvent(new CustomEvent("sg:page", { detail: id }));
 }
 
 function navigate(id, scrollTarget = null) {
@@ -201,7 +210,11 @@ function navigate(id, scrollTarget = null) {
 window.addEventListener("hashchange", renderPage);
 
 /* ================= 年齡確認 ================= */
-document.querySelector("#age-yes").addEventListener("click", () => navigate("home"));
+/* 已滿20歲 → 掃臉登記 → 心情測驗 → 煙霧玻璃 */
+document.querySelector("#age-yes").addEventListener("click", () => {
+  try { sessionStorage.setItem(AGE_KEY, "1"); } catch {}
+  navigate("face");
+});
 document.querySelector("#age-no").addEventListener("click", () => window.alert("未滿20歲不得吸菸。"));
 
 /* ================= 點擊事件：選單、Logo、首頁捲動 ================= */
@@ -329,7 +342,8 @@ function signIn() {
   navigate("member");
 }
 loginForm.addEventListener("submit", (e) => { e.preventDefault(); signIn(); });
-document.querySelector("#register").addEventListener("click", signIn);
+/* 註冊改為掃臉登記 */
+document.querySelector("#register").addEventListener("click", () => navigate("face"));
 
 /* ================= 聯絡我們：真的寄到你的信箱（Web3Forms） ================= */
 
@@ -394,7 +408,7 @@ contactForm.addEventListener("submit", async (e) => {
 
   const TARGETS = "h1, h2, h3, p, li, label, .map-title";
   /* 會被程式改內容的文字不拆（名字、數字、資料卡），載入畫面也不拆 */
-  const SKIP = "#loader, .js-member-name, [data-stat], .data-inner, .visually-hidden";
+  const SKIP = "#loader, .js-member-name, [data-stat], .data-inner, .visually-hidden, .no-reveal";
   const LIGHT = 0.16;   /* 最淺的透明度 */
   const items = [];
 

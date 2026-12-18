@@ -1,0 +1,368 @@
+"use strict";
+/* =========================================================
+   煙霧玻璃實驗室（由原本 123/index.html 移植）
+   保留：玻璃材質、演出動態、半徑／密度／速度、Arduino(Web Serial)、
+         鏡頭追蹤(camara.py → WebSocket)、自動演出、暫停、清除、全螢幕
+   改變：粒子效果與色調改由「AI 粒子配方」決定，
+         每次重新開始噴煙都會生成新的變體，凝結粒子暫留更久
+   ========================================================= */
+(function () {
+  const page = document.getElementById("glass");
+  if (!page || !window.SGMood || !window.SGParticles) return;
+  const $ = (id) => document.getElementById("g-" + id);
+  const M = window.SGMood, P = window.SGParticles;
+  const c = $("canvas"), ctx = c.getContext("2d"), stage = $("stage");
+  const MAX_PARTICLES = 1800;
+
+  let serialMsg = "", serialLines = 0, serialLast = "", sensor = null, sensorActive = false, serialPort = null, serialReader = null,
+    w = 0, h = 0, glass = null, particles = [], pointer = null, auto = false, paused = false, last = 0, time = 0, carry = 0, visible = false;
+  /* AI 粒子配方 */
+  let base = null, variant = null, emitting = false, emitT = 0, appliedAt = null, genTimer = null;
+
+  const noise = document.createElement("canvas"); noise.width = noise.height = 160;
+  { const nx = noise.getContext("2d"), data = nx.createImageData(160, 160); for (let i = 0; i < data.data.length; i += 4) { const v = Math.random() * 255; data.data.set([v, v, v, 32], i); } nx.putImageData(data, 0, 0); }
+
+  const isFull = () => document.fullscreenElement === stage;
+  function resize() {
+    const r = c.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    if (Math.abs(r.width - w) < 1 && Math.abs(r.height - h) < 1 && glass) return;
+    w = r.width; h = r.height;
+    const d = Math.min(devicePixelRatio || 1, 2);
+    c.width = Math.round(w * d); c.height = Math.round(h * d);
+    ctx.setTransform(c.width / w, 0, 0, c.height / h, 0, 0);
+    glass = isFull() ? { x: w * .02, y: h * .04, w: w * .96, h: h * .92 } : { x: w * .075, y: h * .12, w: w * .85, h: h * .76 };
+    particles = [];
+  }
+  if ("ResizeObserver" in window) new ResizeObserver(resize).observe(c);
+  window.addEventListener("resize", () => requestAnimationFrame(resize));
+
+  function inside(p) { return p && glass && p.x >= glass.x && p.x <= glass.x + glass.w && p.y >= glass.y && p.y <= glass.y + glass.h; }
+  function point(e) { const r = c.getBoundingClientRect(); return { x: (e.clientX - r.left) * (w / r.width), y: (e.clientY - r.top) * (h / r.height), id: e.pointerId }; }
+  c.onpointerdown = (e) => { if (pointer) return; pointer = point(e); c.setPointerCapture(e.pointerId); };
+  c.onpointermove = (e) => { if (pointer && pointer.id === e.pointerId) pointer = point(e); };
+  function release(e) { if (pointer && pointer.id === e.pointerId) pointer = null; }
+  c.onpointerup = release; c.onpointercancel = release; c.onlostpointercapture = release;
+  window.addEventListener("blur", () => (pointer = null));
+
+  const OUT = { radius: (v) => v + " px", density: (v) => v + "%", speed: (v) => v + "%", frost: (v) => v + "%", linger: (v) => (v / 100).toFixed(1) + " 倍", smin: (v) => v, smax: (v) => v };
+  const updateOut = (id) => { $(id + "Out").value = OUT[id]($(id).value); };
+  for (const id of Object.keys(OUT)) { $(id).addEventListener("input", () => updateOut(id)); updateOut(id); }
+  function setSlider(id, v) { const e = $(id); e.value = Math.round(Math.min(+e.max, Math.max(+e.min, v))); updateOut(id); }
+
+  $("panel").onclick = () => {
+    const off = page.classList.toggle("panel-off");
+    $("panel").textContent = off ? "打開控制" : "收合控制";
+    $("panel").setAttribute("aria-expanded", String(!off));
+  };
+  $("auto").onclick = () => { auto = !auto; $("auto").textContent = auto ? "停止演出" : "自動演出"; $("auto").setAttribute("aria-pressed", String(auto)); };
+  $("pause").onclick = () => { paused = !paused; $("pause").textContent = paused ? "繼續" : "暫停"; $("pause").setAttribute("aria-pressed", String(paused)); };
+  $("clear").onclick = () => { particles = []; carry = 0; };
+
+  async function toggleFullscreen() {
+    try { if (document.fullscreenElement) await document.exitFullscreen(); else await stage.requestFullscreen(); }
+    catch { $("status").textContent = "此瀏覽器不支援全螢幕"; }
+  }
+  $("fullscreen").onclick = toggleFullscreen;
+  $("exitFullscreen").onclick = toggleFullscreen;
+  document.addEventListener("fullscreenchange", () => {
+    pointer = null;
+    if (typeof window.fitPageToWindow === "function") window.fitPageToWindow();
+    glass = null; w = 0;
+    requestAnimationFrame(() => requestAnimationFrame(resize));
+  });
+
+  /* ================= AI 粒子配方 ================= */
+  function showGen(text) {
+    const el = $("gen");
+    el.textContent = text;
+    el.classList.add("show");
+    clearTimeout(genTimer);
+    genTimer = setTimeout(() => el.classList.remove("show"), 2600);
+  }
+  function newVariant() {
+    variant = M.variant(base);
+    if (window.SGRenderRecipe) window.SGRenderRecipe(variant, $("variant"), $("swatches"), $("tags"));
+    showGen(`AI 生成 #${variant.n} · ${variant.name}`);
+  }
+  function applyBase(b) {
+    base = b;
+    appliedAt = b.created;
+    $("mood").textContent = b.random ? "隨機心情（還沒做心情測驗）" : `${b.mood.name}${b.mood.mixRatio >= 25 ? " × " + b.mood.mix : ""}`;
+    if (!camWant) {
+      const mid = (r) => (r[0] + r[1]) / 2;
+      $("motion").value = b.motion;
+      setSlider("radius", mid(b.radius));
+      setSlider("density", mid(b.density));
+      setSlider("speed", mid(b.speed));
+    }
+    newVariant();
+    variant.used = false;
+  }
+  $("reroll").onclick = () => { newVariant(); variant.used = false; };
+
+  /* ================= Arduino / Web Serial ================= */
+  const serialBtn = $("serial");
+  if (!("serial" in navigator)) {
+    serialBtn.disabled = true;
+    serialBtn.title = "需使用桌面版 Chrome 或 Edge，並以 https、localhost 開啟";
+    $("serialHint").textContent = "此瀏覽器不支援 Web Serial，請改用桌面版 Chrome／Edge。";
+  }
+  function parseLine(line) {
+    const t = line.trim().split(/[,\s]+/).map(parseFloat);
+    if (!t.length || t.some(isNaN)) return;
+    let x = null, y = null, v;
+    if (t.length >= 3) { x = t[0]; y = t[1]; v = t[2]; } else v = t[t.length - 1];
+    const lo = +$("smin").value, hi = Math.max(lo + 1, +$("smax").value);
+    sensor = { raw: v, level: Math.min(1, Math.max(0, (v - lo) / (hi - lo))), x: x === null ? null : Math.min(1, Math.max(0, x)), y: y === null ? null : Math.min(1, Math.max(0, y)), t: performance.now() };
+    $("sraw").value = v;
+  }
+  async function disconnectSerial() { try { if (serialReader) await serialReader.cancel(); } catch {} }
+  async function connectSerial() {
+    if (serialPort) { await disconnectSerial(); return; }
+    let port, closed = null;
+    serialMsg = "";
+    try { port = await navigator.serial.requestPort(); } catch { return; }
+    try {
+      await port.open({ baudRate: +$("baud").value });
+      try { await port.setSignals({ dataTerminalReady: true, requestToSend: true }); } catch {}
+      serialPort = port; serialLines = 0; serialLast = ""; serialMsg = "";
+      serialBtn.textContent = "中斷 Arduino"; serialBtn.classList.add("primary"); $("baud").disabled = true;
+      const dec = new TextDecoderStream();
+      closed = port.readable.pipeTo(dec.writable).catch(() => {});
+      serialReader = dec.readable.getReader();
+      let buf = "";
+      while (true) {
+        const { value, done } = await serialReader.read();
+        if (done) break;
+        buf += value;
+        let i;
+        while ((i = buf.indexOf("\n")) >= 0) { serialLines++; serialLast = buf.slice(0, i).trim().slice(0, 24); parseLine(buf.slice(0, i)); buf = buf.slice(i + 1); }
+        if (buf.length > 256) buf = "";
+      }
+    } catch (e) { serialMsg = "序列埠錯誤：" + e.message; }
+    finally {
+      try { serialReader && serialReader.releaseLock(); } catch {}
+      try { if (closed) await closed; } catch {}   /* 等資料管線真的結束，序列埠才關得掉 */
+      try { await port.close(); } catch {}
+      serialPort = null; serialReader = null; sensor = null; sensorActive = false; $("sraw").value = "—";
+      serialBtn.textContent = "連接 Arduino"; serialBtn.classList.remove("primary"); $("baud").disabled = false;
+    }
+  }
+  serialBtn.onclick = connectSerial;
+  if ("serial" in navigator) navigator.serial.addEventListener("disconnect", () => { if (serialPort) disconnectSerial(); });
+
+  let posT = 0, tx = .5, ty = .5, cx = .5, cy = .5;
+  function sensorPos(dt) {
+    const m = $("spos").value;
+    let x = .5, y = .5;
+    if (m === "wander") { x = .5 + .4 * Math.sin(time * .45) + .08 * Math.sin(time * 1.3); y = .5 + .38 * Math.cos(time * .62) + .08 * Math.sin(time * 1.7); }
+    else if (m === "sweep") { x = .5 + .42 * Math.sin(time * .8); y = .5 + .12 * Math.sin(time * .3); }
+    else if (m === "random") { posT -= dt; if (posT <= 0) { posT = 1.2 + Math.random() * 1.5; tx = .1 + Math.random() * .8; ty = .12 + Math.random() * .76; } const k = 1 - Math.exp(-dt * 2.5); cx += (tx - cx) * k; cy += (ty - cy) * k; x = cx; y = cy; }
+    return { x: Math.min(.95, Math.max(.05, x)), y: Math.min(.95, Math.max(.05, y)) };
+  }
+
+  function spawn(p) {
+    const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * +$("radius").value, sp = 10 + Math.random() * 32;
+    const part = P.make(variant, p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, Math.cos(a) * sp, Math.sin(a) * sp, +$("linger").value / 100);
+    /* 凝結粒子不要太密：一部分改成柔霧，讓煙的感覺保留下來 */
+    if (part.type !== "smoke" && Math.random() > .4) { part.type = "smoke"; part.life = 2 + Math.random() * 3; part.size = 8 + Math.random() * 25; }
+    if (particles.length >= MAX_PARTICLES) particles.shift();   /* 滿了就讓最舊的先消失 */
+    particles.push(part);
+  }
+
+  /* ================= 鏡頭追蹤（camara.py → WebSocket） ================= */
+  const camBtn = $("cam"), camLock = () => camWant && $("clock").checked, mon = $("mon"), mx = mon.getContext("2d");
+  let camWant = false, camWs = null, cam = null, camOn = false, camStatus = "", camLevel = .15;
+  function camConnect() {
+    if (camWs) return;
+    camWs = new WebSocket("ws://localhost:8765");
+    camWs.onopen = () => { camBtn.textContent = "中斷鏡頭追蹤"; camBtn.classList.add("primary"); };
+    camWs.onmessage = (e) => { try { cam = JSON.parse(e.data); cam.t = performance.now(); } catch {} };
+    camWs.onclose = () => {
+      camWs = null; cam = null;
+      if (camWant) { camBtn.textContent = "鏡頭重新連線中…"; setTimeout(camConnect, 1000); }
+      else { camBtn.textContent = "連接鏡頭追蹤"; camBtn.classList.remove("primary"); }
+    };
+    camWs.onerror = () => { camWs && camWs.close(); };
+  }
+  camBtn.onclick = () => {
+    camWant = !camWant;
+    if (camWant) camConnect();
+    else if (camWs) camWs.close();
+    else { camBtn.textContent = "連接鏡頭追蹤"; camBtn.classList.remove("primary"); }
+    if (!camWant) for (const id of ["radius", "density", "speed"]) $(id).disabled = false;
+  };
+  function camLabels() {
+    $("crefOut").value = (+$("cref").value / 100).toFixed(2);
+    $("ctolOut").value = "±" + $("ctol").value + "%";
+    $("cgapOut").value = (+$("cgap").value / 10).toFixed(1) + " 倍臉寬";
+    $("caddOut").value = "+" + $("cadd").value;
+    $("cdecOut").value = "−" + (+$("cdec").value / 10).toFixed(1) + " / 秒";
+    $("cfullOut").value = $("cfull").value;
+  }
+  for (const id of ["cref", "ctol", "cgap", "cadd", "cdec", "cfull"]) $(id).oninput = camLabels;
+  camLabels();
+  $("ccal").onclick = () => { if (cam && cam.head && cam.head.present) { $("cref").value = Math.round(cam.head.size * 100); camLabels(); } };
+  function camEval() {
+    camOn = false; camStatus = "";
+    if (!cam || performance.now() - cam.t > 500) { $("craw").value = "—"; camStatus = camWs ? "沒有資料" : ""; return; }
+    const hd = cam.head, ref = +$("cref").value / 100, tol = +$("ctol").value / 100;
+    if (!(hd && hd.present)) { $("craw").value = "沒看到臉"; camStatus = "沒看到臉"; return; }
+    const lo = ref * (1 - tol), hi = ref * (1 + tol), st = hd.size < lo ? "太遠，請靠近" : hd.size > hi ? "太近，請退後" : "距離剛好";
+    $("craw").value = st + "（臉寬 " + hd.size.toFixed(2) + "）";
+    if (st !== "距離剛好") { camStatus = "距離不在範圍內"; return; }
+    if (!cam.present) { camStatus = "等待舉手"; return; }
+    const gap = (cam.y - hd.y) / hd.size;
+    $("craw").value += " · 上下差 " + gap.toFixed(1) + " 倍";
+    if (gap < .7) { camStatus = "手要在頭下面"; return; }
+    if (gap > +$("cgap").value / 10) { camStatus = "手離頭太遠"; return; }
+    camOn = true; camStatus = "符合條件 · 濃度 " + Math.round(camLevel * 100) + "%";
+  }
+  /* 頻率分數：條件「由不成立變成立」算一次觸發，每次加分、隨時間遞減；分數越高煙越濃 */
+  let heat = 0, heatT = performance.now(), camWas = false, camOffAt = 0;
+  function camHeat() {
+    const now = performance.now(), dt = Math.min((now - heatT) / 1000, 1);
+    heatT = now;
+    const full = +$("cfull").value;
+    if (!camOn) heat = Math.max(0, heat - dt * +$("cdec").value / 10);
+    if (camOn) { if (!camWas && now - camOffAt > 400) heat = Math.min(full, heat + +$("cadd").value); camWas = true; }
+    else { if (camWas) camOffAt = now; camWas = false; }
+    camLevel = Math.min(1, heat / full);
+    camDrive(camLevel);
+    $("cheat").value = heat.toFixed(1) + " / " + full;
+  }
+  /* 鏡頭連線時，分數(0~1)決定煙霧半徑／生成密度／流動速度，從滑桿最小值一路拉到最大值 */
+  function camDrive(t) {
+    if (!camWant) return;
+    for (const id of ["radius", "density", "speed"]) {
+      const e = $(id);
+      e.disabled = true;
+      e.value = Math.round(+e.min + (+e.max - +e.min) * t);
+      updateOut(id);
+    }
+  }
+  function camDraw() {
+    const W = mon.width, H = mon.height;
+    mx.clearRect(0, 0, W, H);
+    const live = cam && performance.now() - cam.t < 500;
+    if (live) {
+      const hd = cam.head;
+      if (hd && hd.present) {
+        const R = hd.size * W * .62, hx = hd.x * W, hy = hd.y * H + R * .25, fx = hd.yaw * R * .45, fy = hd.pitch * R * .4;
+        mx.save(); mx.translate(hx, hy); mx.rotate(hd.roll * Math.PI / 180);
+        mx.strokeStyle = mx.fillStyle = "rgba(255,245,237,.9)"; mx.lineWidth = 1.5;
+        mx.beginPath(); mx.ellipse(0, 0, R * (1 - Math.abs(hd.yaw) * .12), R * 1.2, 0, 0, Math.PI * 2); mx.stroke();
+        for (const k of [-1, 1]) { mx.beginPath(); mx.ellipse(fx + k * R * .38, fy - R * .2, 5, Math.max(1, 5 * hd.eye), 0, 0, Math.PI * 2); mx.fill(); }
+        mx.beginPath(); mx.moveTo(fx * 1.2, fy - R * .05); mx.lineTo(fx * 1.2, fy + R * .15); mx.stroke();
+        mx.beginPath(); mx.ellipse(fx * 1.1, fy + R * .5, R * .22, 2 + hd.mouth * R * .22, 0, 0, Math.PI * 2); mx.stroke();
+        mx.restore();
+      }
+      if (cam.present) {
+        const r = 5 + Math.min(cam.pinch, .3) / .3 * 22, g = mx.createRadialGradient(cam.x * W, cam.y * H, 0, cam.x * W, cam.y * H, r);
+        g.addColorStop(0, "rgba(160,212,255,.9)"); g.addColorStop(1, "rgba(160,212,255,0)");
+        mx.fillStyle = g; mx.beginPath(); mx.arc(cam.x * W, cam.y * H, r, 0, Math.PI * 2); mx.fill();
+      }
+    } else {
+      mx.fillStyle = "rgba(255,245,237,.6)"; mx.font = "15px system-ui,sans-serif"; mx.textAlign = "center";
+      mx.fillText(camWs ? "等待鏡頭資料…" : "尚未連接鏡頭追蹤", W / 2, H / 2);
+    }
+    const hv = Math.min(1, heat / +$("cfull").value);
+    mx.fillStyle = "rgba(255,245,237,.18)"; mx.fillRect(0, H - 6, W, 6);
+    mx.fillStyle = "#7fd4a8"; mx.fillRect(0, H - 6, W * hv, 6);
+    mon.style.borderColor = camOn ? "#7fd4a8" : "rgba(255,245,237,.2)";
+  }
+
+  /* ================= 主迴圈 ================= */
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = Math.min((now - last) / 1000 || 0, .04);
+    last = now;
+    if (!visible) return;
+    if (!glass) resize();
+    if (!glass || !variant) return;
+    if (!paused) {
+      time += dt;
+      camEval(); camHeat();
+      const lock = camLock();
+      let p = lock ? null : pointer;
+      sensorActive = false;
+      if (!p && !lock && sensor && performance.now() - sensor.t < 500 && sensor.level > .03) {
+        sensorActive = true;
+        const q = sensorPos(dt);
+        p = { x: glass.x + (sensor.x === null ? q.x : sensor.x) * glass.w, y: glass.y + (sensor.y === null ? q.y : sensor.y) * glass.h, level: sensor.level };
+      }
+      if (((auto && !lock) || camOn) && !p) p = { x: w / 2 + Math.sin(time * .7) * glass.w * .28, y: h / 2 + Math.cos(time * .9) * glass.h * .25 };
+
+      /* 每一次「開始噴煙」都重新生成粒子；連續噴超過 10 秒也換一次 */
+      const isEmit = inside(p);
+      if (isEmit && !emitting) { if (variant.used) newVariant(); variant.used = true; emitT = 0; }
+      if (isEmit) { emitT += dt; if (emitT > 10) { newVariant(); variant.used = true; emitT = 0; } }
+      emitting = isEmit;
+
+      if (isEmit) {
+        carry += dt * +$("density").value * 5 * (p.level === undefined ? 1 : p.level);
+        while (carry >= 1) { spawn(p); carry--; }
+      } else carry = 0;
+
+      const motion = $("motion").value, speed = +$("speed").value / 35;
+      const settle = Math.exp(-dt * .9);
+      for (const q of particles) {
+        q.age += dt;
+        /* 凝結粒子會慢慢停在玻璃上 */
+        if (q.type !== "smoke") { q.vx *= settle; q.vy *= settle; }
+        let vx = q.vx, vy = q.vy;
+        if (motion === "swirl") { const a = time * 1.5; vx = q.vx * Math.cos(a) - q.vy * Math.sin(a); vy = q.vx * Math.sin(a) + q.vy * Math.cos(a); }
+        if (motion === "rise") vy = -Math.abs(vy) - 18 * (q.type === "smoke" ? 1 : Math.exp(-q.age));
+        if (motion === "pulse") { vx *= 1.6 + Math.sin(time * 5); vy *= 1.6 + Math.sin(time * 5); }
+        q.x += vx * dt * speed; q.y += vy * dt * speed;
+        P.extra(q, dt);
+      }
+      particles = particles.filter((q) => q.age < q.life && inside(q));
+    }
+
+    /* 繪製玻璃與粒子 */
+    ctx.clearRect(0, 0, w, h);
+    const g = glass, isFrost = $("material").value === "frost", f = +$("frost").value / 100;
+    ctx.save();
+    ctx.beginPath(); ctx.roundRect(g.x, g.y, g.w, g.h, 18); ctx.clip();
+    const bg = ctx.createLinearGradient(g.x, g.y, g.x + g.w, g.y + g.h);
+    bg.addColorStop(0, isFrost ? `rgba(205,225,250,${.2 + f * .22})` : "rgba(210,232,255,.07)");
+    bg.addColorStop(1, isFrost ? `rgba(145,180,220,${.12 + f * .2})` : "rgba(210,232,255,.02)");
+    ctx.fillStyle = bg; ctx.fillRect(g.x, g.y, g.w, g.h);
+    if (isFrost) { ctx.globalAlpha = f; ctx.fillStyle = ctx.createPattern(noise, "repeat"); ctx.fillRect(g.x, g.y, g.w, g.h); ctx.globalAlpha = 1; }
+    ctx.globalCompositeOperation = "screen";
+    for (const q of particles) P.draw(ctx, q, isFrost);
+    ctx.restore();
+    ctx.strokeStyle = "rgba(255,245,237,.45)"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.roundRect(g.x, g.y, g.w, g.h, 18); ctx.stroke();
+    ctx.strokeStyle = "rgba(255,255,255,.08)";
+    ctx.beginPath(); ctx.roundRect(g.x + 5, g.y + 5, g.w - 10, g.h - 10, 14); ctx.stroke();
+    camDraw();
+
+    $("status").textContent =
+      (paused ? "已暫停" : inside(camLock() ? null : pointer) ? "煙霧輸入中" : sensorActive ? "Arduino 輸入中 · " + Math.round(sensor.level * 100) + "%" : ((auto && !camLock()) || camOn) ? (camOn ? "鏡頭觸發中" : "自動演出中") : "等待觸碰") +
+      " · " + particles.length + " particles" +
+      (serialPort ? " · 序列埠已連線，收到 " + serialLines + " 行" + (serialLast ? "，最新：「" + serialLast + "」" : "") : "") +
+      (serialMsg ? " · " + serialMsg : "") +
+      (camWs && camWs.readyState === 1 ? " · 鏡頭：" + (camStatus || "沒有資料") : "");
+  }
+  requestAnimationFrame(frame);
+
+  /* ================= 換頁 ================= */
+  function onEnter() {
+    visible = true;
+    const name = (() => { try { return sessionStorage.getItem("smokyGlassMemberName"); } catch { return null; } })();
+    $("hello").textContent = name ? `${name}，按住滑鼠或觸碰玻璃，注入煙霧。` : "按住滑鼠或觸碰玻璃，注入煙霧。";
+    const saved = M.load();
+    if (saved && saved.created !== appliedAt) applyBase(saved);
+    else if (!base) applyBase(M.randomBase());
+    glass = null; w = 0;
+    requestAnimationFrame(resize);
+  }
+  document.addEventListener("sg:page", (e) => {
+    if (e.detail === "glass") onEnter();
+    else { visible = false; pointer = null; if (document.fullscreenElement === stage) document.exitFullscreen().catch(() => {}); }
+  });
+  if (!page.hidden) onEnter();
+})();

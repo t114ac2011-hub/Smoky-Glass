@@ -8,7 +8,15 @@
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&family=Noto+Serif+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
   <title>SMOKY GLASS 智慧吸菸室</title>
   <link rel="stylesheet" href="SmokyGlass.css">
+  <link rel="stylesheet" href="lab.css">
   <script src="script.js" defer></script>
+  <!-- 掃臉登記、心情測驗、煙霧玻璃 -->
+  <script src="vendor/face-api.js" defer></script>
+  <script src="mood.js" defer></script>
+  <script src="particles.js" defer></script>
+  <script src="face.js" defer></script>
+  <script src="quiz.js" defer></script>
+  <script src="glass.js" defer></script>
   <noscript><style>.loader { display: none !important; } html.is-loading body { overflow: visible; }</style></noscript>
 </head>
 <body>
@@ -358,16 +366,221 @@
       </div>
       <footer class="site-footer "><img class="bgimg" src="images/footer.PNG" alt=""></footer>
     </section>
+
+    <!-- ================= 掃臉登記 ================= -->
+    <section id="face" class="page flow-page sg-page no-reveal" aria-label="掃臉登記" hidden>
+      <header class="site-header"></header>
+      <div class="sg-wrap">
+        <div class="sg-intro">
+          <div class="sg-eyebrow">STEP 01 / FACE ID</div>
+          <h1 class="sg-title">掃臉登記</h1>
+          <p class="sg-lead">看著鏡頭，系統會辨識你是不是已登記的成員。第一次來的話，輸入名字就能存檔，下次直接掃臉認得你。</p>
+        </div>
+
+        <div class="sg-face">
+          <div class="sg-camera">
+            <img class="bgimg" src="images/home2.PNG" alt="">
+            <video id="f-video" playsinline muted></video>
+            <canvas id="f-overlay"></canvas>
+            <div class="sg-camera-ring" aria-hidden="true"></div>
+            <p class="sg-camera-tip" id="f-tip">尚未開啟鏡頭</p>
+            <div class="sg-scanbar"><i id="f-progress"></i></div>
+          </div>
+
+          <div class="sg-card">
+            <p class="sg-status" id="f-status" role="status">準備好後，按下「開始掃臉」。</p>
+
+            <!-- 步驟：開始 -->
+            <div class="sg-step" data-step="intro">
+              <label class="sg-check"><input type="checkbox" id="f-consent"> 我同意以數字特徵的形式，把臉部資料儲存在這台裝置的瀏覽器中（不會上傳到任何伺服器，可隨時刪除）。</label>
+              <button type="button" class="sg-btn primary wide" id="f-start">開始掃臉</button>
+              <button type="button" class="sg-btn wide" id="f-skip">不掃臉，直接輸入名字</button>
+            </div>
+
+            <!-- 步驟：掃描中 -->
+            <div class="sg-step" data-step="scanning" hidden>
+              <button type="button" class="sg-btn wide" id="f-cancel">取消掃描</button>
+            </div>
+
+            <!-- 步驟：辨識到已登記成員 -->
+            <div class="sg-step" data-step="known" hidden>
+              <p class="sg-hello">歡迎回來，<strong id="f-known-name">名字</strong></p>
+              <p class="sg-meta" id="f-known-meta"></p>
+              <button type="button" class="sg-btn primary wide" id="f-known-go">是我，開始心情測驗</button>
+              <button type="button" class="sg-btn wide" id="f-known-not">不是我，重新登記</button>
+            </div>
+
+            <!-- 步驟：新成員輸入名字 -->
+            <div class="sg-step" data-step="new" hidden>
+              <p class="sg-hello" id="f-new-title">第一次見面！</p>
+              <label class="sg-label" for="f-name">你的名字</label>
+              <input class="field sg-field" id="f-name" type="text" maxlength="20" autocomplete="nickname" placeholder="輸入名字或暱稱">
+              <button type="button" class="sg-btn primary wide" id="f-save">存檔，開始心情測驗</button>
+              <button type="button" class="sg-btn wide" id="f-retry">重新掃描</button>
+            </div>
+
+            <details class="sg-members">
+              <summary>已登記成員 <span id="f-count">0</span> 位</summary>
+              <ul id="f-list"></ul>
+              <button type="button" class="sg-link" id="f-clear-all">刪除這台裝置上的全部臉部資料</button>
+            </details>
+          </div>
+        </div>
+      </div>
+      <footer class="site-footer"><img class="bgimg" src="images/footer.PNG" alt=""></footer>
+    </section>
+
+    <!-- ================= 心情測驗 ================= -->
+    <section id="quiz" class="page flow-page sg-page no-reveal" aria-label="心情測驗" hidden>
+      <header class="site-header"></header>
+      <div class="sg-wrap">
+        <div class="sg-intro">
+          <div class="sg-eyebrow">STEP 02 / MOOD TEST</div>
+          <h1 class="sg-title">今天的心情，是什麼形狀？</h1>
+          <p class="sg-lead" id="q-lead">回答 5 個小問題，AI 會依照你的心情（和掃臉時的表情）生成專屬的煙霧粒子。</p>
+        </div>
+
+        <div class="sg-quiz" id="q-ask">
+          <div class="sg-quiz-top">
+            <span class="sg-quiz-num" id="q-num">Q1 / 5</span>
+            <div class="sg-quiz-bar"><i id="q-bar"></i></div>
+            <button type="button" class="sg-link" id="q-back" hidden>← 上一題</button>
+          </div>
+          <h2 class="sg-question" id="q-text">問題</h2>
+          <div class="sg-options" id="q-options"></div>
+        </div>
+
+        <div class="sg-result" id="q-result" hidden>
+          <div class="sg-preview">
+            <img class="bgimg" src="images/home2.PNG" alt="">
+            <canvas id="q-canvas" aria-label="粒子效果預覽"></canvas>
+            <span class="sg-preview-tag">AI PARTICLE PREVIEW</span>
+          </div>
+          <div class="sg-card">
+            <div class="sg-eyebrow">你的心情類型</div>
+            <h2 class="sg-mood" id="q-mood">心情</h2>
+            <p class="sg-lead" id="q-desc"></p>
+            <div class="sg-recipe">
+              <p class="sg-recipe-name" id="q-variant"></p>
+              <div class="sg-swatches" id="q-swatches"></div>
+              <div class="sg-tags" id="q-tags"></div>
+            </div>
+            <div class="sg-bars" id="q-axes"></div>
+            <button type="button" class="sg-btn primary wide" id="q-go">進入煙霧玻璃</button>
+            <div class="sg-row">
+              <button type="button" class="sg-btn" id="q-reroll">重新生成粒子</button>
+              <button type="button" class="sg-btn" id="q-retake">重新測驗</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <footer class="site-footer"><img class="bgimg" src="images/footer.PNG" alt=""></footer>
+    </section>
+
+    <!-- ================= 煙霧玻璃實驗室 ================= -->
+    <section id="glass" class="page flow-page sg-page glass-page no-reveal" aria-label="煙霧玻璃" hidden>
+      <header class="site-header"></header>
+      <div class="sg-wrap">
+        <div class="sg-intro">
+          <div class="sg-eyebrow">STEP 03 / 煙霧與玻璃</div>
+          <h1 class="sg-title">讓每一次觸碰，留下流動的痕跡。</h1>
+          <p class="sg-lead"><span id="g-hello">按住滑鼠或觸碰玻璃，注入煙霧。</span>每一次噴出的煙，AI 都會依照你的心情重新生成一種粒子，凝結在玻璃上久久不散。</p>
+        </div>
+
+        <div class="sg-toolbar">
+          <button type="button" class="sg-btn" id="g-serial">連接 Arduino</button>
+          <button type="button" class="sg-btn" id="g-panel" aria-expanded="true">收合控制</button>
+          <a class="sg-btn" href="#quiz">重新測驗</a>
+        </div>
+
+        <div class="sg-layout">
+          <section class="sg-stage" id="g-stage" aria-label="煙霧玻璃互動區">
+            <img class="bgimg" src="images/home2.PNG" alt="">
+            <canvas id="g-canvas" aria-label="按住玻璃範圍產生煙霧"></canvas>
+            <button class="sg-btn sg-exit" id="g-exitFullscreen" type="button">退出全螢幕</button>
+            <span class="sg-badge">● LIVE SIMULATION / GLASS 01</span>
+            <span class="sg-caption" id="g-caption">PRESS &amp; HOLD · 按住玻璃產生煙霧</span>
+            <span class="sg-gen" id="g-gen"></span>
+          </section>
+
+          <aside class="sg-panel" id="g-controls">
+            <div class="sg-eyebrow light">CONTROL ROOM</div>
+
+            <details open><summary>01 / AI 粒子配方</summary>
+              <div class="sg-recipe dark">
+                <p class="sg-recipe-mood" id="g-mood">尚未做心情測驗</p>
+                <p class="sg-recipe-name" id="g-variant">—</p>
+                <div class="sg-swatches" id="g-swatches"></div>
+                <div class="sg-tags" id="g-tags"></div>
+              </div>
+              <div class="sg-row">
+                <button type="button" class="sg-btn light" id="g-reroll">重新生成</button>
+                <a class="sg-btn light" href="#quiz">重新測驗</a>
+              </div>
+              <label for="g-motion">演出動態</label><select id="g-motion"><option value="radial">四面擴散</option><option value="swirl">旋渦流動</option><option value="rise">向上蒸騰</option><option value="pulse">呼吸爆發</option></select>
+              <label for="g-radius">煙霧半徑 <output id="g-radiusOut"></output></label><input id="g-radius" type="range" min="0" max="150" value="55">
+              <label for="g-density">生成密度 <output id="g-densityOut"></output></label><input id="g-density" type="range" min="10" max="100" value="55">
+              <label for="g-speed">流動速度 <output id="g-speedOut"></output></label><input id="g-speed" type="range" min="10" max="100" value="45">
+              <label for="g-linger">粒子暫留 <output id="g-lingerOut"></output></label><input id="g-linger" type="range" min="50" max="300" value="100">
+            </details>
+
+            <details><summary>02 / 玻璃表面</summary>
+              <label for="g-material">材質</label><select id="g-material"><option value="frost">重磨砂玻璃</option><option value="clear">透明玻璃</option></select>
+              <label for="g-frost">磨砂強度 <output id="g-frostOut"></output></label><input id="g-frost" type="range" min="10" max="100" value="80">
+            </details>
+
+            <details><summary>03 / 展示操作</summary><p>按住／拖曳以連續噴霧；放開停止輸入。每次重新開始噴霧都會生成新的粒子。離開玻璃停止生成。暫停可保留畫面。</p></details>
+
+            <details><summary>04 / Arduino 感測</summary>
+              <p id="g-serialHint">USB 連接 Arduino，每行送出「v」或「x,y,v」。v 為感測值，x、y 為 0~1 位置。</p>
+              <label for="g-spos">噴霧位置（未送 x,y 時）</label><select id="g-spos"><option value="wander" selected>緩慢漫遊</option><option value="random">隨機跳動</option><option value="sweep">左右掃動</option><option value="center">固定中央</option></select>
+              <label for="g-baud">傳輸速率 (Baud)</label><select id="g-baud"><option value="9600" selected>9600</option><option value="115200">115200</option><option value="57600">57600</option><option value="38400">38400</option><option value="19200">19200</option><option value="4800">4800</option></select>
+              <label for="g-smin">感測最小值 <output id="g-sminOut"></output></label><input id="g-smin" type="range" min="0" max="1023" value="100">
+              <label for="g-smax">感測最大值 <output id="g-smaxOut"></output></label><input id="g-smax" type="range" min="0" max="1023" value="800">
+              <label>即時數值 <output id="g-sraw">—</output></label>
+            </details>
+
+            <details><summary>05 / 鏡頭追蹤</summary>
+              <p id="g-camHint">先執行 camara.py 再按連接。臉在參考距離內、手在頭的下方且差距不太大時，煙霧會像「自動演出」一樣自己出現。每次進入條件算一次觸發並加分，條件不成立時分數才會遞減。連接鏡頭後，分數越高，煙霧半徑、生成密度、流動速度會從最小值一路拉到最大值（這三個滑桿會自動移動）。</p>
+              <button id="g-cam" class="sg-btn light wide" type="button">連接鏡頭追蹤</button>
+              <label class="sg-check light"><input type="checkbox" id="g-clock" checked> 鏡頭連線時，只有符合條件才發煙（停用滑鼠、Arduino、自動演出）</label>
+              <canvas id="g-mon" width="320" height="240" aria-label="鏡頭動作預覽，顯示偵測到的頭與手"></canvas>
+              <label for="g-cref">參考距離（臉寬） <output id="g-crefOut"></output></label><input id="g-cref" type="range" min="8" max="40" value="24">
+              <label for="g-ctol">容許範圍 <output id="g-ctolOut"></output></label><input id="g-ctol" type="range" min="10" max="80" value="40">
+              <label for="g-cgap">手與頭的上下差距上限 <output id="g-cgapOut"></output></label><input id="g-cgap" type="range" min="10" max="50" value="28">
+              <label for="g-cadd">每次觸發加分 <output id="g-caddOut"></output></label><input id="g-cadd" type="range" min="1" max="30" value="10">
+              <label for="g-cdec">每秒減分 <output id="g-cdecOut"></output></label><input id="g-cdec" type="range" min="1" max="50" value="10">
+              <label for="g-cfull">滿濃所需分數 <output id="g-cfullOut"></output></label><input id="g-cfull" type="range" min="20" max="200" value="50">
+              <button id="g-ccal" class="sg-btn light wide" type="button">把目前距離設為參考</button>
+              <label>即時距離 <output id="g-craw">—</output></label>
+              <label>目前分數 <output id="g-cheat">0</output></label>
+            </details>
+
+            <div class="sg-actions">
+              <button class="sg-btn light primary" id="g-auto" type="button" aria-pressed="false">自動演出</button>
+              <button class="sg-btn light" id="g-pause" type="button" aria-pressed="false">暫停</button>
+              <button class="sg-btn light" id="g-clear" type="button">清除</button>
+              <button class="sg-btn light" id="g-fullscreen" type="button">全螢幕</button>
+            </div>
+          </aside>
+        </div>
+        <div class="sg-statusbar"><span>MOUSE / TOUCH / ARDUINO / CAMERA</span><span id="g-status" role="status">等待觸碰</span></div>
+      </div>
+      <footer class="site-footer"><img class="bgimg" src="images/footer.PNG" alt=""></footer>
+    </section>
   </main>
 
   <template id="header-template">
     <img class="bgimg" src="images/header.PNG" alt="">
     <a class="logo" href="#home" aria-label="回到首頁"><img src="images/logo.PNG" alt="SMOKY GLASS"></a>
     <a class="nav-link nav-login" href="#login">登入</a>
-    <a class="nav-link nav-register" href="#login">註冊</a>
+    <a class="nav-link nav-register" href="#face">註冊</a>
     <button class="menu-button" type="button" aria-label="開啟選單" aria-expanded="false"><span></span><span></span><span></span></button>
     <nav class="menu-panel" aria-label="選單" hidden>
       <a href="#home" data-scroll-target="home-map">附近吸菸室</a>
+      <a href="#face">掃臉登記</a>
+      <a href="#quiz">心情測驗</a>
+      <a href="#glass">煙霧玻璃</a>
       <a href="#dashboard">會員資訊</a>
       <a href="#policy">吸菸政策</a>
       <button type="button" data-action="settings">設定</button>
