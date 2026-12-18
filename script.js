@@ -238,7 +238,7 @@ document.addEventListener("click", (event) => {
 
   if (event.target.closest('[data-action="settings"]')) {
     closeMenus();
-    window.alert("目前設計稿未提供設定頁，可在這裡接上設定功能。");
+    navigate("settings");
     return;
   }
   if (!event.target.closest(".menu-panel")) closeMenus();
@@ -264,18 +264,38 @@ const store = {
   set: (k, v) => { try { sessionStorage.setItem(k, v); } catch {} }
 };
 
+const dayKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const weekLabels = (now = new Date()) => Array.from({ length: 7 }, (_, i) => WEEKDAYS[new Date(now.getFullYear(), now.getMonth(), now.getDate() - (6 - i)).getDay()]);
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+/* 跨日時把「近一週」往前推，今天從 0 開始 */
+function rollDays(data) {
+  const now = new Date();
+  const today = dayKey(now);
+  if (data.date && data.date !== today) {
+    const diff = Math.round((new Date(today) - new Date(data.date)) / 86400000);
+    if (diff > 0) data.week = diff >= 7 ? [0, 0, 0, 0, 0, 0, 0] : [...data.week.slice(diff), ...Array(diff).fill(0)];
+  }
+  data.date = today;
+  data.days = weekLabels(now);
+  if (data.autoCount === undefined) data.autoCount = true;
+  if (!Array.isArray(data.records)) data.records = [];
+  return data;
+}
+
 function createMemberData() {
   const now = new Date();
   const age = rand(20, 55);
   const week = Array.from({ length: 7 }, () => rand(1, 14));
+  week[6] = 0;   /* 今日吸菸從 0 開始，進入煙霧玻璃頁才累加 */
   const records = Array.from({ length: 3 }, () => {
     const d = new Date(now);
-    d.setDate(d.getDate() - rand(0, 3));
+    d.setDate(d.getDate() - rand(1, 3));   /* 過去的紀錄只放在前幾天，今天的由使用時新增 */
     d.setHours(rand(8, 23), rand(0, 59));
-    if (d > now) d.setTime(now.getTime() - rand(1, 6) * 3600000);
     return { time: d.getTime(), brand: BRANDS[rand(0, BRANDS.length - 1)], count: rand(1, 2) };
   }).sort((a, b) => b.time - a.time);
   return {
+    zeroToday: true, autoCount: true, date: dayKey(now),
     age, years: rand(1, Math.min(25, age - 18)), minutes: rand(4, 12), week, records,
     days: week.map((_, i) => WEEKDAYS[new Date(now.getFullYear(), now.getMonth(), now.getDate() - (6 - i)).getDay()])
   };
@@ -290,54 +310,122 @@ function renderMemberData(data) {
   const avg = (total / 7).toFixed(1);
   const today = data.week[6];
   const diff = (today - total / 7).toFixed(1);
-  const last = new Date(data.records[0].time);
+  const last = data.records.length ? new Date(data.records[0].time) : null;
+  const lastText = !last ? "尚無紀錄" :
+    `${last.toDateString() === new Date().toDateString() ? "" : `${last.getMonth() + 1}/${last.getDate()} `}${pad(last.getHours())}:${pad(last.getMinutes())}`;
 
   document.querySelector("#card-habit .data-inner").innerHTML =
     `<div class="data-row"><span>每日平均</span><strong>${avg} 支</strong></div>
      <div class="data-row"><span>平均每支時長</span><strong>${data.minutes} 分鐘</strong></div>`;
   document.querySelector("#card-today .data-inner").innerHTML =
     `<div class="data-row"><span>今日吸菸</span><strong>${today} 支</strong></div>
-     <div class="data-row"><span>上次吸菸 ${pad(last.getHours())}:${pad(last.getMinutes())}</span><span>${diff >= 0 ? "高於" : "低於"}週平均 ${Math.abs(diff)} 支</span></div>`;
+     <div class="data-row"><span>上次吸菸 ${lastText}</span><span>${diff >= 0 ? "高於" : "低於"}週平均 ${Math.abs(diff)} 支</span></div>`;
   document.querySelector("#card-week .data-inner").innerHTML =
     `<div class="bars">${data.week.map((n, i) =>
-      `<div><span>${n}</span><i style="height:${Math.max(8, Math.min(90, (n / 14) * 90))}px"></i><span>${data.days[i]}</span></div>`).join("")}</div>`;
+      `<div><span>${n}</span><i style="height:${Math.max(8, Math.min(90, (n / 14) * 90))}px"></i><span>${esc(data.days[i])}</span></div>`).join("")}</div>`;
   document.querySelector("#card-records .data-inner").innerHTML =
     `<div class="rec head"><span>日期</span><span>時間</span><span>菸品品牌</span><span>支數</span></div>` +
     data.records.slice(0, 3).map((r) => {
       const d = new Date(r.time);
-      return `<div class="rec"><span>${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())}</span><span>${pad(d.getHours())}:${pad(d.getMinutes())}</span><span>${r.brand}</span><span>${r.count}</span></div>`;
+      return `<div class="rec"><span>${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())}</span><span>${pad(d.getHours())}:${pad(d.getMinutes())}</span><span>${esc(r.brand)}</span><span>${esc(r.count)}</span></div>`;
     }).join("");
 }
 
 setMemberName(store.get(NAME_KEY) || "");
 let memberData;
 try { memberData = JSON.parse(store.get(DATA_KEY)); } catch { memberData = null; }
-if (!memberData || !memberData.week) { memberData = createMemberData(); store.set(DATA_KEY, JSON.stringify(memberData)); }
+if (!memberData || !memberData.week || !memberData.zeroToday) memberData = createMemberData();
+rollDays(memberData);
+store.set(DATA_KEY, JSON.stringify(memberData));
 renderMemberData(memberData);
 
+/* 存檔：分頁內（sessionStorage）＋已掃臉登記的成員另存到這台裝置（localStorage） */
+const FACES_KEY = "smokyGlassFaces";
+const MEMBER_ID_KEY = "smokyGlassMemberId";
+function readFaces() { try { return JSON.parse(localStorage.getItem(FACES_KEY)) || []; } catch { return []; } }
+function writeFaces(list) { try { localStorage.setItem(FACES_KEY, JSON.stringify(list)); return true; } catch { return false; } }
+function persistMember() {
+  store.set(DATA_KEY, JSON.stringify(memberData));
+  const id = store.get(MEMBER_ID_KEY);
+  if (!id) return;
+  const list = readFaces();
+  const m = list.find((x) => x.id === id);
+  if (m) { m.profile = memberData; writeFaces(list); }
+}
+/* 換成某位成員的資料（掃臉、登入時呼叫）；沒有存過就用新的資料 */
+function loadMemberProfile(profile) {
+  memberData = rollDays(profile && profile.week ? JSON.parse(JSON.stringify(profile)) : createMemberData());
+  persistMember();
+  renderMemberData(memberData);
+}
+window.SGMember = {
+  get: () => memberData,
+  set(data) { memberData = rollDays(data); persistMember(); renderMemberData(memberData); },
+  load: loadMemberProfile,
+  fresh: createMemberData,
+  readFaces, writeFaces,
+  brands: BRANDS,
+};
+
 /* 今日吸菸頻率的「+」：新增一次吸菸（隨機品牌），今日、近一週、菸品紀錄會一起更新 */
-document.querySelector("#add-record").addEventListener("click", () => {
+function addSmokeRecord() {
   memberData.records.unshift({
     time: Date.now(),
     brand: BRANDS[rand(0, BRANDS.length - 1)],
     count: 1
   });
   memberData.records = memberData.records.slice(0, 10);
+  rollDays(memberData);
   memberData.week[6] += 1;
-  store.set(DATA_KEY, JSON.stringify(memberData));
+  persistMember();
   renderMemberData(memberData);
+}
+document.querySelector("#add-record").addEventListener("click", addSmokeRecord);
+
+/* 進入「煙霧玻璃」頁＝開始一次吸菸，今日吸菸 +1
+   （3 分鐘內重新整理或來回切換頁面不重複計算） */
+const LAST_COUNT_KEY = "smokyGlassLastCount";
+const COUNT_COOLDOWN = 3 * 60 * 1000;
+document.addEventListener("sg:page", (e) => {
+  if (e.detail !== "glass" || memberData.autoCount === false) return;
+  const lastCount = Number(store.get(LAST_COUNT_KEY)) || 0;
+  if (Date.now() - lastCount < COUNT_COOLDOWN) return;
+  store.set(LAST_COUNT_KEY, String(Date.now()));
+  addSmokeRecord();
 });
 
-/* ================= 登入／註冊（僅前端展示，不驗證、不儲存密碼） ================= */
+/* ================= 密碼（前端雜湊，只存在這台裝置） ================= */
+const bytesToHex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+async function hashPassword(password, saltHex) {
+  if (!window.crypto || !crypto.subtle) throw new Error("需要以 https 或 localhost 開啟才能使用密碼功能");
+  const salt = saltHex ? new Uint8Array(saltHex.match(/../g).map((h) => parseInt(h, 16))) : crypto.getRandomValues(new Uint8Array(16));
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt, iterations: 120000, hash: "SHA-256" }, key, 256);
+  return { salt: bytesToHex(salt), hash: bytesToHex(bits) };
+}
+async function checkPassword(password, stored) {
+  if (!stored || !stored.salt) return false;
+  return (await hashPassword(password, stored.salt)).hash === stored.hash;
+}
+window.SGPassword = { hash: hashPassword, check: checkPassword };
+
+/* ================= 登入 ================= */
+/* 帳號名稱＝掃臉登記的名字：設過密碼要核對；沒設密碼的維持原本的展示行為 */
 const loginForm = document.querySelector("#login-form");
-function signIn() {
+async function signIn() {
   if (!loginForm.reportValidity()) return;
   const name = document.querySelector("#account").value.trim();
-  setMemberName(name);
-  store.set(NAME_KEY, name);
-  memberData = createMemberData();
-  store.set(DATA_KEY, JSON.stringify(memberData));
-  renderMemberData(memberData);
+  const password = document.querySelector("#password").value;
+  const member = readFaces().find((m) => m.name.toLowerCase() === name.toLowerCase());
+  if (member && member.password) {
+    let ok = false;
+    try { ok = await checkPassword(password, member.password); } catch (e) { window.alert(e.message); return; }
+    if (!ok) { window.alert("密碼錯誤，請再試一次。"); return; }
+  }
+  setMemberName(member ? member.name : name);
+  store.set(NAME_KEY, member ? member.name : name);
+  if (member) { store.set(MEMBER_ID_KEY, member.id); loadMemberProfile(member.profile); }
+  else { try { sessionStorage.removeItem(MEMBER_ID_KEY); } catch {} loadMemberProfile(null); }
   document.querySelector("#password").value = "";
   navigate("member");
 }

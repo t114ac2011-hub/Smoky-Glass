@@ -17,6 +17,7 @@
   <script src="face.js" defer></script>
   <script src="quiz.js" defer></script>
   <script src="glass.js" defer></script>
+  <script src="settings.js" defer></script>
   <noscript><style>.loader { display: none !important; } html.is-loading body { overflow: visible; }</style></noscript>
 </head>
 <body>
@@ -565,6 +566,79 @@
           </aside>
         </div>
         <div class="sg-statusbar"><span>MOUSE / TOUCH / ARDUINO / CAMERA</span><span id="g-status" role="status">等待觸碰</span></div>
+      </div>
+      <footer class="site-footer"><img class="bgimg" src="images/footer.PNG" alt=""></footer>
+    </section>
+
+    <!-- ================= 設定 ================= -->
+    <section id="settings" class="page flow-page sg-page no-reveal" aria-label="設定" hidden>
+      <header class="site-header"></header>
+      <div class="sg-wrap">
+        <div class="sg-intro">
+          <div class="sg-eyebrow">SETTINGS / 會員設定</div>
+          <h1 class="sg-title">設定</h1>
+          <p class="sg-lead" id="s-who">修改你的基本資料、密碼與吸菸紀錄。</p>
+        </div>
+
+        <div class="sg-settings">
+          <div class="sg-col">
+            <!-- 基本資料 -->
+            <form class="sg-card" id="s-profile" novalidate>
+              <h2 class="sg-card-title">基本資料</h2>
+              <label class="sg-label" for="s-name">名字</label>
+              <input class="field sg-field" id="s-name" type="text" maxlength="20" required>
+              <div class="sg-grid3">
+                <div><label class="sg-label" for="s-age">年齡（歲）</label><input class="field sg-field" id="s-age" type="number" min="20" max="120" step="1" required></div>
+                <div><label class="sg-label" for="s-years">菸齡（年）</label><input class="field sg-field" id="s-years" type="number" min="0" max="100" step="1" required></div>
+                <div><label class="sg-label" for="s-minutes">每支時長（分）</label><input class="field sg-field" id="s-minutes" type="number" min="1" max="60" step="1" required></div>
+              </div>
+              <p class="sg-note" id="s-profile-note" role="status"></p>
+              <button class="sg-btn primary wide" type="submit">儲存基本資料</button>
+            </form>
+
+            <!-- 密碼 -->
+            <form class="sg-card" id="s-pass" novalidate>
+              <h2 class="sg-card-title">密碼 <small id="s-pass-state"></small></h2>
+              <p class="sg-meta" id="s-pass-hint"></p>
+              <div id="s-pass-fields">
+                <div id="s-old-wrap"><label class="sg-label" for="s-old">目前密碼</label><input class="field sg-field" id="s-old" type="password" autocomplete="current-password"></div>
+                <label class="sg-label" for="s-new">新密碼（至少 4 個字元）</label>
+                <input class="field sg-field" id="s-new" type="password" autocomplete="new-password" minlength="4">
+                <label class="sg-label" for="s-new2">再輸入一次新密碼</label>
+                <input class="field sg-field" id="s-new2" type="password" autocomplete="new-password" minlength="4">
+                <p class="sg-note" id="s-pass-note" role="status"></p>
+                <div class="sg-row">
+                  <button class="sg-btn primary" type="submit" id="s-pass-save">更新密碼</button>
+                  <button class="sg-btn" type="button" id="s-pass-remove">移除密碼</button>
+                </div>
+              </div>
+              <a class="sg-btn wide" href="#face" id="s-pass-face" hidden>先去掃臉登記</a>
+            </form>
+          </div>
+
+          <div class="sg-col">
+            <!-- 吸菸頻率 -->
+            <form class="sg-card" id="s-week" novalidate>
+              <h2 class="sg-card-title">吸菸頻率（近一週，支）</h2>
+              <div class="sg-week" id="s-week-inputs"></div>
+              <label class="sg-check"><input type="checkbox" id="s-auto"> 進入「煙霧玻璃」頁時，今日吸菸自動 +1</label>
+              <p class="sg-note" id="s-week-note" role="status"></p>
+              <button class="sg-btn primary wide" type="submit">儲存吸菸頻率</button>
+            </form>
+
+            <!-- 菸品紀錄 -->
+            <form class="sg-card" id="s-records" novalidate>
+              <h2 class="sg-card-title">菸品紀錄 <small>最多 10 筆</small></h2>
+              <div class="sg-rec-head"><span>日期時間</span><span>菸品品牌</span><span>支數</span><span></span></div>
+              <div id="s-rec-list"></div>
+              <datalist id="s-brands"></datalist>
+              <button class="sg-link" type="button" id="s-rec-add">＋ 新增一筆紀錄</button>
+              <p class="sg-note" id="s-rec-note" role="status"></p>
+              <button class="sg-btn primary wide" type="submit">儲存菸品紀錄</button>
+              <button class="sg-btn wide" type="button" id="s-clear">清空全部吸菸紀錄</button>
+            </form>
+          </div>
+        </div>
       </div>
       <footer class="site-footer"><img class="bgimg" src="images/footer.PNG" alt=""></footer>
     </section>

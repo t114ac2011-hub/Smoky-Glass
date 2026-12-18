@@ -227,6 +227,8 @@
     ss.set(NAME_KEY, member.name);
     if (member.id) ss.set(CUR_KEY, member.id); else ss.del(CUR_KEY);
     if (typeof window.setMemberName === "function") window.setMemberName(member.name);
+    /* 載入這位成員存過的年齡、菸齡、吸菸紀錄（第一次登記則建立新的） */
+    if (window.SGMember) window.SGMember.load(member.profile);
     stopCamera();
     if (typeof window.navigate === "function") window.navigate("quiz");
     else location.hash = "quiz";
