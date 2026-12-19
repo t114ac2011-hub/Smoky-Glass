@@ -370,13 +370,13 @@
     </section>
 
     <!-- ================= 掃臉登記 ================= -->
-    <section id="face" class="page flow-page sg-page no-reveal" aria-label="掃臉登記" hidden>
+    <section id="face" class="page flow-page sg-page no-reveal" aria-label="登入／註冊" hidden>
       <header class="site-header"></header>
       <div class="sg-wrap">
         <div class="sg-intro">
-          <div class="sg-eyebrow">STEP 01 / FACE ID</div>
-          <h1 class="sg-title">掃臉登記</h1>
-          <p class="sg-lead">看著鏡頭，系統會辨識你是不是已登記的成員。第一次來的話，輸入名字就能存檔，下次直接掃臉認得你。</p>
+          <div class="sg-eyebrow">LOGIN / 登入・註冊</div>
+          <h1 class="sg-title">登入／註冊</h1>
+          <p class="sg-lead">看著鏡頭掃臉：認得你就直接登入；第一次來的話，輸入名字就完成註冊，下次掃臉就認得你。設定過密碼的會員也可以用帳號密碼登入。登入後會先做心情小測驗，再進入煙霧玻璃。</p>
         </div>
 
         <div class="sg-face">
@@ -395,9 +395,21 @@
             <!-- 步驟：開始 -->
             <div class="sg-step" data-step="intro">
               <label class="sg-check"><input type="checkbox" id="f-consent"> 我同意以數字特徵的形式，把臉部資料儲存在這台裝置的瀏覽器中（不會上傳到任何伺服器，可隨時刪除）。</label>
-              <button type="button" class="sg-btn primary wide" id="f-start">開始掃臉</button>
-              <button type="button" class="sg-btn wide" id="f-skip">不掃臉，直接輸入名字</button>
+              <button type="button" class="sg-btn primary wide" id="f-start">掃臉登入／註冊</button>
+              <button type="button" class="sg-btn wide" id="f-pw">用帳號密碼登入</button>
+              <button type="button" class="sg-link" id="f-skip">不掃臉，以訪客身分輸入名字</button>
             </div>
+
+            <!-- 步驟：帳號密碼登入 -->
+            <form class="sg-step" data-step="password" id="f-pw-form" novalidate hidden>
+              <p class="sg-hello">帳號密碼登入</p>
+              <label class="sg-label" for="f-account">帳號名稱（註冊時的名字）</label>
+              <input class="field sg-field" id="f-account" type="text" maxlength="20" autocomplete="username">
+              <label class="sg-label" for="f-password">密碼</label>
+              <input class="field sg-field" id="f-password" type="password" autocomplete="current-password">
+              <button type="submit" class="sg-btn primary wide" id="f-pw-go">登入</button>
+              <button type="button" class="sg-btn wide" id="f-pw-back">返回</button>
+            </form>
 
             <!-- 步驟：掃描中 -->
             <div class="sg-step" data-step="scanning" hidden>
@@ -408,8 +420,8 @@
             <div class="sg-step" data-step="known" hidden>
               <p class="sg-hello">歡迎回來，<strong id="f-known-name">名字</strong></p>
               <p class="sg-meta" id="f-known-meta"></p>
-              <button type="button" class="sg-btn primary wide" id="f-known-go">是我，開始心情測驗</button>
-              <button type="button" class="sg-btn wide" id="f-known-not">不是我，重新登記</button>
+              <button type="button" class="sg-btn primary wide" id="f-known-go">是我，登入</button>
+              <button type="button" class="sg-btn wide" id="f-known-not">不是我，註冊新帳號</button>
             </div>
 
             <!-- 步驟：新成員輸入名字 -->
@@ -417,12 +429,12 @@
               <p class="sg-hello" id="f-new-title">第一次見面！</p>
               <label class="sg-label" for="f-name">你的名字</label>
               <input class="field sg-field" id="f-name" type="text" maxlength="20" autocomplete="nickname" placeholder="輸入名字或暱稱">
-              <button type="button" class="sg-btn primary wide" id="f-save">存檔，開始心情測驗</button>
+              <button type="button" class="sg-btn primary wide" id="f-save">完成註冊</button>
               <button type="button" class="sg-btn wide" id="f-retry">重新掃描</button>
             </div>
 
             <details class="sg-members">
-              <summary>已登記成員 <span id="f-count">0</span> 位</summary>
+              <summary>這台裝置上的會員 <span id="f-count">0</span> 位</summary>
               <ul id="f-list"></ul>
               <button type="button" class="sg-link" id="f-clear-all">刪除這台裝置上的全部臉部資料</button>
             </details>
@@ -437,7 +449,7 @@
       <header class="site-header"></header>
       <div class="sg-wrap">
         <div class="sg-intro">
-          <div class="sg-eyebrow">STEP 02 / MOOD TEST</div>
+          <div class="sg-eyebrow">STEP 01 / MOOD TEST</div>
           <h1 class="sg-title">今天的心情，是什麼形狀？</h1>
           <p class="sg-lead" id="q-lead">回答 5 個小問題，AI 會依照你的心情（和掃臉時的表情）生成專屬的煙霧粒子。</p>
         </div>
@@ -484,7 +496,7 @@
       <header class="site-header"></header>
       <div class="sg-wrap">
         <div class="sg-intro">
-          <div class="sg-eyebrow">STEP 03 / 煙霧與玻璃</div>
+          <div class="sg-eyebrow">STEP 02 / 煙霧與玻璃</div>
           <h1 class="sg-title">讓每一次觸碰，留下流動的痕跡。</h1>
           <p class="sg-lead"><span id="g-hello">按住滑鼠或觸碰玻璃，注入煙霧。</span>煙霧會化成你在心情測驗得到的專屬粒子，凝結在玻璃上久久不散；想換換口味，就按「隨機生成」。</p>
         </div>
@@ -616,7 +628,7 @@
                   <button class="sg-btn" type="button" id="s-pass-remove">移除密碼</button>
                 </div>
               </div>
-              <a class="sg-btn wide" href="#face" id="s-pass-face" hidden>先去掃臉登記</a>
+              <a class="sg-btn wide" href="#face" id="s-pass-face" hidden>先去掃臉註冊</a>
             </form>
           </div>
 
@@ -651,12 +663,12 @@
   <template id="header-template">
     <img class="bgimg" src="images/header.PNG" alt="">
     <a class="logo" href="#home" aria-label="回到首頁"><img src="images/logo.PNG" alt="SMOKY GLASS"></a>
-    <a class="nav-link nav-login" href="#login">登入</a>
-    <a class="nav-link nav-register" href="#face">註冊</a>
+    <a class="nav-link nav-login" href="#face">登入</a>
+    <a class="nav-link nav-register" href="#home" data-action="logout" hidden>登出</a>
     <button class="menu-button" type="button" aria-label="開啟選單" aria-expanded="false"><span></span><span></span><span></span></button>
     <nav class="menu-panel" aria-label="選單" hidden>
       <a href="#home" data-scroll-target="home-map">附近吸菸室</a>
-      <a href="#face">掃臉登記</a>
+      <a href="#face">登入／註冊</a>
       <a href="#quiz">心情測驗</a>
       <a href="#glass">煙霧玻璃</a>
       <a href="#dashboard">會員資訊</a>

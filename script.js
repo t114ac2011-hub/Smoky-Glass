@@ -178,12 +178,18 @@ function closeMenus() {
 /* ================= 頁面切換（網址 #hash） ================= */
 const AGE_KEY = "smokyGlassAgeOK";
 const AGE_GATED = new Set(["face", "quiz", "glass"]);
+const LOGIN_GATED = new Set(["quiz", "glass"]);
+const PAGE_ALIAS = { login: "face" };   /* 登入與註冊合併到「登入／註冊」頁 */
 function renderPage() {
-  let id = validPageIds.has(location.hash.slice(1)) ? location.hash.slice(1) : "age";
-  /* 掃臉、測驗、煙霧玻璃需要先通過年齡確認 */
-  let ageOK = false;
-  try { ageOK = sessionStorage.getItem(AGE_KEY) === "1"; } catch {}
+  let id = location.hash.slice(1);
+  id = PAGE_ALIAS[id] || id;
+  if (!validPageIds.has(id)) id = "age";
+  let ageOK = false, loggedIn = false;
+  try { ageOK = sessionStorage.getItem(AGE_KEY) === "1"; loggedIn = !!sessionStorage.getItem("smokyGlassMemberName"); } catch {}
+  /* 登入頁、測驗、煙霧玻璃需要先通過年齡確認；測驗與煙霧玻璃要先登入 */
   if (AGE_GATED.has(id) && !ageOK) id = "age";
+  else if (LOGIN_GATED.has(id) && !loggedIn) id = "face";
+  updateAuthNav(loggedIn);
   pages.forEach((p) => (p.hidden = p.id !== id));
   closeMenus();
   fitPageToWindow();
@@ -210,11 +216,20 @@ function navigate(id, scrollTarget = null) {
 window.addEventListener("hashchange", renderPage);
 
 /* ================= 年齡確認 ================= */
-/* 已滿20歲 → 掃臉登記 → 心情測驗 → 煙霧玻璃 */
+/* 已滿20歲 → 首頁；按「登入」→ 掃臉登入／註冊 → 心情測驗 → 煙霧玻璃 */
 document.querySelector("#age-yes").addEventListener("click", () => {
   try { sessionStorage.setItem(AGE_KEY, "1"); } catch {}
-  navigate("face");
+  navigate("home");
 });
+
+/* 頁首：未登入顯示「登入」；登入後顯示「會員」與「登出」 */
+function updateAuthNav(loggedIn) {
+  document.querySelectorAll(".nav-login").forEach((a) => {
+    a.textContent = loggedIn ? "會員" : "登入";
+    a.setAttribute("href", loggedIn ? "#member" : "#face");
+  });
+  document.querySelectorAll(".nav-register").forEach((a) => { a.hidden = !loggedIn; });
+}
 document.querySelector("#age-no").addEventListener("click", () => window.alert("未滿20歲不得吸菸。"));
 
 /* ================= 點擊事件：選單、Logo、首頁捲動 ================= */
@@ -236,6 +251,12 @@ document.addEventListener("click", (event) => {
   const scrollLink = event.target.closest("[data-scroll-target]");
   if (scrollLink) { event.preventDefault(); navigate("home", scrollLink.dataset.scrollTarget); return; }
 
+  if (event.target.closest('[data-action="logout"]')) {
+    event.preventDefault();
+    closeMenus();
+    logout();
+    return;
+  }
   if (event.target.closest('[data-action="settings"]')) {
     closeMenus();
     navigate("settings");
@@ -409,29 +430,47 @@ async function checkPassword(password, stored) {
 }
 window.SGPassword = { hash: hashPassword, check: checkPassword };
 
-/* ================= 登入 ================= */
-/* 帳號名稱＝掃臉登記的名字：設過密碼要核對；沒設密碼的維持原本的展示行為 */
-const loginForm = document.querySelector("#login-form");
-async function signIn() {
-  if (!loginForm.reportValidity()) return;
-  const name = document.querySelector("#account").value.trim();
-  const password = document.querySelector("#password").value;
+/* ================= 登入／登出 ================= */
+/* 帳號名稱＝註冊（掃臉）時的名字，需在「設定」設過密碼才能用帳號密碼登入 */
+async function loginWithPassword(name, password) {
+  name = String(name || "").trim();
+  if (!name || !password) return { ok: false, error: "請輸入帳號名稱和密碼。" };
   const member = readFaces().find((m) => m.name.toLowerCase() === name.toLowerCase());
-  if (member && member.password) {
-    let ok = false;
-    try { ok = await checkPassword(password, member.password); } catch (e) { window.alert(e.message); return; }
-    if (!ok) { window.alert("密碼錯誤，請再試一次。"); return; }
-  }
-  setMemberName(member ? member.name : name);
-  store.set(NAME_KEY, member ? member.name : name);
-  if (member) { store.set(MEMBER_ID_KEY, member.id); loadMemberProfile(member.profile); }
-  else { try { sessionStorage.removeItem(MEMBER_ID_KEY); } catch {} loadMemberProfile(null); }
-  document.querySelector("#password").value = "";
-  navigate("member");
+  if (!member) return { ok: false, error: "這台裝置上找不到這個帳號。第一次來請用「掃臉登入／註冊」。" };
+  if (!member.password) return { ok: false, error: "這個帳號還沒設定密碼，請先用掃臉登入，之後可在「設定」設定密碼。" };
+  let ok = false;
+  try { ok = await checkPassword(password, member.password); } catch (e) { return { ok: false, error: e.message }; }
+  if (!ok) return { ok: false, error: "密碼錯誤，請再試一次。" };
+  setMemberName(member.name);
+  store.set(NAME_KEY, member.name);
+  store.set(MEMBER_ID_KEY, member.id);
+  loadMemberProfile(member.profile);
+  return { ok: true, member };
 }
-loginForm.addEventListener("submit", (e) => { e.preventDefault(); signIn(); });
-/* 註冊改為掃臉登記 */
+window.SGLogin = loginWithPassword;
+
+/* 舊的登入頁已合併到「登入／註冊」頁，這裡保留相容 */
+const loginForm = document.querySelector("#login-form");
+loginForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const r = await loginWithPassword(document.querySelector("#account").value, document.querySelector("#password").value);
+  if (!r.ok) { window.alert(r.error); return; }
+  document.querySelector("#password").value = "";
+  navigate("quiz");
+});
 document.querySelector("#register").addEventListener("click", () => navigate("face"));
+
+function logout() {
+  for (const k of [NAME_KEY, MEMBER_ID_KEY, "smokyGlassExpression", "smokyGlassMood", "smokyGlassLastCount"]) {
+    try { sessionStorage.removeItem(k); } catch {}
+  }
+  memberData = rollDays(createMemberData());
+  store.set(DATA_KEY, JSON.stringify(memberData));
+  renderMemberData(memberData);
+  setMemberName("");
+  navigate("home");
+}
+window.SGLogout = logout;
 
 /* ================= 聯絡我們：真的寄到你的信箱（Web3Forms） ================= */
 

@@ -182,7 +182,7 @@
         stopCamera();
         progress(0);
         tip("掃描逾時");
-        status("掃描逾時：請確認光線充足、臉在畫面中央，再按一次「開始掃臉」。");
+        status("掃描逾時：請確認光線充足、臉在畫面中央，再按一次「掃臉登入／註冊」。");
         step("intro");
         return;
       }
@@ -211,12 +211,12 @@
       matched = best;
       $("f-known-name").textContent = best.name;
       $("f-known-meta").textContent = `第 ${(best.visits || 1) + 1} 次來訪 · 相符度 ${Math.round((1 - bd) * 100)}%${mood}`;
-      status("辨識成功！");
+      status("辨識成功！按「是我，登入」繼續。");
       step("known");
     } else {
       matched = null;
       $("f-new-title").textContent = "第一次見面！";
-      status(`沒有找到登記紀錄，輸入名字就能存檔。${mood}`);
+      status(`沒有找到你的帳號，輸入名字就完成註冊。${mood}`);
       step("new");
       setTimeout(() => $("f-name").focus(), 50);
     }
@@ -236,7 +236,7 @@
 
   /* ---------- 按鈕 ---------- */
   $("f-start").addEventListener("click", async () => {
-    if (!$("f-consent").checked) { status("請先勾選同意，才能掃臉登記。"); $("f-consent").focus(); return; }
+    if (!$("f-consent").checked) { status("請先勾選同意，才能使用掃臉登入／註冊。"); $("f-consent").focus(); return; }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { status("這個瀏覽器無法開啟鏡頭，請改用「不掃臉，直接輸入名字」。"); return; }
     if (location.protocol === "file:") { status("直接雙擊開啟檔案時無法載入 AI 模型，請用 GitHub Pages 或本機伺服器開啟（見 README）。"); return; }
     const btn = $("f-start");
@@ -268,7 +268,7 @@
     stopCamera();
     progress(0);
     tip("已取消");
-    status("已取消掃描。準備好後再按「開始掃臉」。");
+    status("已取消掃描。準備好後再按「掃臉登入／註冊」。");
     step("intro");
   });
 
@@ -277,10 +277,35 @@
     lastDesc = null;
     matched = null;
     ss.del(EXPR_KEY);
-    $("f-new-title").textContent = "輸入名字就好（不儲存臉部資料）";
-    status("這次不掃臉，只記住名字到關閉分頁為止。");
+    $("f-new-title").textContent = "訪客登入（不儲存臉部資料）";
+    status("以訪客身分使用，名字和紀錄只保留到關閉分頁為止。");
     step("new");
     setTimeout(() => $("f-name").focus(), 50);
+  });
+
+  /* 帳號密碼登入 */
+  $("f-pw").addEventListener("click", () => {
+    stopCamera();
+    status("輸入帳號名稱（註冊時的名字）和密碼。");
+    step("password");
+    setTimeout(() => $("f-account").focus(), 50);
+  });
+  $("f-pw-back").addEventListener("click", () => { status("準備好後，按下「掃臉登入／註冊」。"); step("intro"); });
+  $("f-pw-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!window.SGLogin) return;
+    const btn = $("f-pw-go");
+    btn.disabled = true;
+    try {
+      const r = await window.SGLogin($("f-account").value, $("f-password").value);
+      if (!r.ok) { status(r.error); return; }
+      $("f-password").value = "";
+      ss.del(EXPR_KEY);
+      stopCamera();
+      if (typeof window.navigate === "function") window.navigate("quiz"); else location.hash = "quiz";
+    } finally {
+      btn.disabled = false;
+    }
   });
 
   $("f-known-go").addEventListener("click", () => {
@@ -337,7 +362,8 @@
     progress(0);
     tip("尚未開啟鏡頭");
     $("f-name").value = "";
-    status("準備好後，按下「開始掃臉」。");
+    $("f-password").value = "";
+    status("準備好後，按下「掃臉登入／註冊」。");
     step("intro");
     renderList();
   }
