@@ -41,6 +41,7 @@
   function start() {
     idx = 0; answers = [];
     stopPreview();
+    if (window.SGMusic) SGMusic.stop();
     $("q-ask").hidden = false;
     $("q-result").hidden = true;
     const name = ss("smokyGlassMemberName");
@@ -55,6 +56,7 @@
     const vector = M.vectorFrom(answers, expr);
     base = M.generate(vector);
     base.expression = M.topExpression(expr);
+    if (window.SGMusic) base.melody = SGMusic.generate(base);
     M.save(base);
     rememberMood(base.mood.name);
     $("q-bar").style.width = "100%";
@@ -81,6 +83,7 @@
     if (base.expression && base.expression.p > 0.4) desc += `　掃臉時你看起來有點${base.expression.name}，AI 也把它算進去了。`;
     $("q-desc").textContent = desc;
     renderAxes(base.vector);
+    $("q-melody").textContent = base.melody ? base.melody.name : "（此瀏覽器不支援）";
     reroll();
     requestAnimationFrame(startPreview);
   }
@@ -188,12 +191,36 @@
 
   /* ---------- 按鈕 ---------- */
   $("q-reroll").addEventListener("click", reroll);
+
+  /* ---------- AI 旋律 ---------- */
+  $("q-play").addEventListener("click", () => {
+    if (!window.SGMusic || !base || !base.melody) return;
+    if (SGMusic.isPlaying()) SGMusic.stop(); else SGMusic.play(base.melody);
+  });
+  $("q-remelody").addEventListener("click", () => {
+    if (!window.SGMusic || !base) return;
+    base.melody = SGMusic.generate(base);
+    M.save(base);
+    $("q-melody").textContent = base.melody.name;
+    SGMusic.swap(base.melody);
+  });
+  if (window.SGMusic) SGMusic.onChange((on) => {
+    $("q-play").textContent = on ? "■ 停止旋律" : "▶ 播放旋律";
+    $("q-play").classList.toggle("playing", on);
+  });
   $("q-retake").addEventListener("click", start);
   $("q-go").addEventListener("click", () => {
     stopPreview();
     if (typeof window.navigate === "function") window.navigate("glass"); else location.hash = "glass";
   });
 
-  document.addEventListener("sg:page", (e) => { if (e.detail === "quiz") start(); else stopPreview(); });
+  document.addEventListener("sg:page", (e) => {
+    if (e.detail === "quiz") start();
+    else {
+      stopPreview();
+      /* 從測驗進到煙霧玻璃時旋律接著播，其他頁面就停止 */
+      if (e.detail !== "glass" && window.SGMusic) SGMusic.stop();
+    }
+  });
   if (!page.hidden) start();
 })();

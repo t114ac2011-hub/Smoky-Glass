@@ -95,8 +95,10 @@
       : base && base.random ? "預設效果（還沒做心情測驗）" : `我的效果 · ${moodName}`;
   }
   /* 隨機生成：從隨機的心情產生一種全新的粒子 */
+  let randomBase = null;
   function newRandom() {
-    variant = M.variant(M.randomBase());
+    randomBase = M.randomBase();
+    variant = M.variant(randomBase);
     showVariant(`隨機生成 #${variant.n} · ${variant.name}`);
   }
   function useMine() {
@@ -105,9 +107,60 @@
   }
   $("random").onclick = () => {
     mode = mode === "mine" ? "random" : "mine";
-    if (mode === "random") { newRandom(); variant.used = false; } else useMine();
+    if (mode === "random") {
+      newRandom(); variant.used = false;
+      setMelody(MU ? MU.generate(randomBase) : null);   /* 隨機模式也換一段隨機旋律 */
+    } else {
+      useMine();
+      setMelody(mineMelody);
+    }
     renderMode();
+    unlockMusic();
   };
+
+  /* ================= AI 旋律 ================= */
+  const MU = window.SGMusic || null;
+  const MUSIC_KEY = "smokyGlassMusic";
+  let mineMelody = null, curMelody = null;
+  let musicWanted = (() => { try { return localStorage.getItem(MUSIC_KEY) !== "0"; } catch { return true; } })();
+  function setMelody(mel) {
+    curMelody = mel;
+    $("melody").textContent = mel ? mel.name : "（此瀏覽器不支援）";
+    if (MU && mel) MU.swap(mel);
+  }
+  /* 瀏覽器規定要使用者操作後才能出聲：第一次觸碰玻璃或按按鈕時開始播放 */
+  function unlockMusic() {
+    if (!MU || !musicWanted || !visible || !curMelody || MU.isPlaying()) return;
+    MU.unlock();
+    MU.play(curMelody);
+  }
+  if (MU) {
+    MU.onChange((on) => {
+      $("play").textContent = on ? "■ 停止" : "▶ 播放";
+      $("play").classList.toggle("playing", on);
+    });
+    $("play").onclick = () => {
+      if (MU.isPlaying()) { MU.stop(); musicWanted = false; }
+      else { musicWanted = true; MU.unlock(); MU.play(curMelody); }
+      try { localStorage.setItem(MUSIC_KEY, musicWanted ? "1" : "0"); } catch {}
+    };
+    $("remelody").onclick = () => {
+      if (mode === "mine") {
+        mineMelody = MU.generate(base);
+        if (!base.random) { base.melody = mineMelody; M.save(base); }
+        setMelody(mineMelody);
+      } else setMelody(MU.generate(randomBase));
+      unlockMusic();
+    };
+    $("volume").addEventListener("input", () => { $("volumeOut").value = $("volume").value + "%"; MU.setVolume(+$("volume").value / 100); });
+    $("volumeOut").value = $("volume").value + "%";
+    MU.setVolume(+$("volume").value / 100);
+    c.addEventListener("pointerdown", unlockMusic);
+    $("auto").addEventListener("click", unlockMusic);
+    $("cam").addEventListener("click", unlockMusic);
+  } else {
+    $("play").disabled = true; $("remelody").disabled = true; $("volume").disabled = true;
+  }
   function applyBase(b) {
     base = b;
     appliedAt = `${b.created}-${b.variant ? b.variant.n : ""}`;
@@ -120,8 +173,12 @@
     }
     /* 測驗結果頁看到的效果，就是這裡的預設效果 */
     mineVariant = b.variant && b.variant.types ? b.variant : M.variant(b);
+    /* 測驗結果頁聽到的旋律，就是這裡的預設旋律 */
+    mineMelody = b.melody && b.melody.notes ? b.melody : (MU ? MU.generate(b) : null);
+    if (!b.melody && mineMelody && !b.random) { b.melody = mineMelody; M.save(b); }
     mode = "mine";
     useMine();
+    setMelody(mineMelody);
     renderMode();
   }
 
@@ -380,6 +437,8 @@
         if (isEmit && !emitting) { if (variant.used) newRandom(); variant.used = true; emitT = 0; }
         if (isEmit) { emitT += dt; if (emitT > 10) { newRandom(); variant.used = true; emitT = 0; } }
       }
+      /* 開始噴煙時響一聲鐘音；噴煙中旋律變明顯 */
+      if (MU) { if (isEmit && !emitting) MU.accent(); MU.setIntensity(isEmit ? 1 : 0); }
       emitting = isEmit;
 
       if (isEmit) {
@@ -442,6 +501,8 @@
     glass = null; w = 0;
     requestAnimationFrame(resize);
     refreshDevices();
+    /* 從測驗頁一路播過來，或聲音已解鎖：直接接著播自己的旋律 */
+    if (MU && musicWanted && curMelody && (MU.isPlaying() || MU.canPlay())) MU.play(curMelody);
     /* 回到這頁時，若之前開著瀏覽器鏡頭追蹤就重新開啟 */
     if (camWant && $("csrc").value === "browser" && !camMode) camStartBrowser();
   }
@@ -449,6 +510,7 @@
     if (e.detail === "glass") onEnter();
     else {
       visible = false; pointer = null;
+      if (MU && e.detail !== "quiz") MU.stop();
       if (document.fullscreenElement === stage) document.exitFullscreen().catch(() => {});
       /* 離開時釋放瀏覽器鏡頭，讓掃臉頁可以使用 */
       if (camMode === "browser") camDisconnect();
