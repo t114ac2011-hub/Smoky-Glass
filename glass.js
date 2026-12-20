@@ -46,7 +46,12 @@
   c.onpointerup = release; c.onpointercancel = release; c.onlostpointercapture = release;
   window.addEventListener("blur", () => (pointer = null));
 
-  const OUT = { radius: (v) => v + " px", density: (v) => v + "%", speed: (v) => v + "%", frost: (v) => v + "%", linger: (v) => (v / 100).toFixed(1) + " 倍", smin: (v) => v, smax: (v) => v };
+  const OUT = { radius: (v) => v + " px", density: (v) => v + "%", speed: (v) => v + "%", frost: (v) => v + "%", linger: (v) => (v / 100).toFixed(1) + " 倍", smin: (v) => v, smax: (v) => v, remindAt: (v) => v + " 分鐘", cap: (v) => v + " 人" };
+  /* 即時資訊的設定記在這台裝置 */
+  for (const [id, key] of [["remindAt", "smokyGlassRemindAt"], ["cap", "smokyGlassCap"]]) {
+    try { const v = Number(localStorage.getItem(key)); if (v >= +$(id).min && v <= +$(id).max) $(id).value = v; } catch {}
+    $(id).addEventListener("change", () => { try { localStorage.setItem(key, $(id).value); } catch {} });
+  }
   const updateOut = (id) => { $(id + "Out").value = OUT[id]($(id).value); };
   for (const id of Object.keys(OUT)) { $(id).addEventListener("input", () => updateOut(id)); updateOut(id); }
   function setSlider(id, v) { const e = $(id); e.value = Math.round(Math.min(+e.max, Math.max(+e.min, v))); updateOut(id); }
@@ -409,6 +414,127 @@
     mon.style.borderColor = camOn ? "#7fd4a8" : "rgba(255,245,237,.2)";
   }
 
+  /* ================= 即時資訊面板 ================= */
+  /* 人數、空氣品質是模擬數據；吸菸計時是真實時間，離開時寫進紀錄 */
+  const SESSION_KEY = "smokyGlassSession", RESUME_MS = 3 * 60 * 1000, SNOOZE_S = 5 * 60;
+  const ssGet = (k) => { try { return sessionStorage.getItem(k); } catch { return null; } };
+  const sim = { others: 1 + Math.floor(Math.random() * 4), pm: 10 + Math.random() * 8, fan: false, nextMove: 6 + Math.random() * 8 };
+  let session = null, infoTimer = null, lastSave = 0;
+
+  function loadSession() { try { return JSON.parse(ssGet(SESSION_KEY)); } catch { return null; } }
+  function saveSession() { try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(session)); } catch {} }
+  const elapsedSec = () => session ? Math.max(0, (Date.now() - session.startedAt) / 1000) : 0;
+
+  function startSession() {
+    const now = Date.now(), who = ssGet("smokyGlassMemberName") || "";
+    const prev = loadSession();
+    if (prev && prev.lastLeave && now - prev.lastLeave < RESUME_MS && prev.who === who) {
+      /* 3 分鐘內回到這頁：視為同一次，繼續計時 */
+      session = { ...prev, startedAt: now - prev.elapsed * 1000, lastLeave: null };
+    } else {
+      const la = window.SGMember && window.SGMember.lastAuto;
+      session = { who, startedAt: now, elapsed: 0, lastLeave: null, recordTime: la && now - la.at < 3000 ? la.time : null, nextRemind: null, reminded: 0, aqWarned: false };
+    }
+    saveSession();
+  }
+  function writeDuration() {
+    if (!session) return;
+    session.elapsed = Math.round(elapsedSec());
+    if (session.recordTime && window.SGMember) window.SGMember.setDuration(session.recordTime, session.elapsed);
+    saveSession();
+  }
+  function endSession() {
+    if (!session) return;
+    writeDuration();
+    session.lastLeave = Date.now();
+    saveSession();
+    session = null;
+    closeRemind();
+  }
+
+  /* 模擬：人數隨機進出；PM2.5 跟著人數與噴煙上升、換氣時下降 */
+  function simulate(dt) {
+    const cap = +$("cap").value;
+    sim.nextMove -= dt;
+    if (sim.nextMove <= 0) {
+      sim.nextMove = 8 + Math.random() * 14;
+      const r = Math.random();
+      sim.others += r < .4 ? -1 : r < .75 ? 1 : 0;
+    }
+    sim.others = Math.max(0, Math.min(cap - 1, sim.others));
+    const target = 8 + sim.others * 3.5 + (emitting ? 38 : 0) + Math.min(particles.length / 60, 15);
+    const vent = sim.fan ? .16 : .06;
+    sim.pm += (target - sim.pm) * Math.min(1, dt * vent) + (Math.random() - .5) * dt * 3;
+    sim.pm = Math.max(3, sim.pm);
+    if (sim.pm > 35) sim.fan = true; else if (sim.pm < 22) sim.fan = false;
+
+    if (!session) return;
+    const el = elapsedSec(), limit = +$("remindAt").value * 60;
+    const due = session.nextRemind === null ? limit : session.nextRemind;
+    if (el >= due && $("remind").hidden) openRemind(el);
+    if (sim.pm > 54.4 && !session.aqWarned) { session.aqWarned = true; showGen("空氣品質不佳，換氣系統已加強"); }
+    if (Date.now() - lastSave > 15000) { lastSave = Date.now(); writeDuration(); }
+  }
+
+  /* 台灣 AQI 的 PM2.5 分級 */
+  function aqLevel(pm) {
+    if (pm <= 15.4) return ["良好", "#3fbf7f"];
+    if (pm <= 35.4) return ["普通", "#e8c547"];
+    if (pm <= 54.4) return ["對敏感族群不健康", "#f08c3a"];
+    return ["不健康", "#e0524a"];
+  }
+  const mmss = (sec) => { sec = Math.floor(sec); const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, s = sec % 60; return (h ? h + ":" : "") + String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0"); };
+
+  function renderInfo() {
+    if (!visible) return;
+    const cap = +$("cap").value, people = Math.min(cap, sim.others + 1);
+    $("people").textContent = `${people}/${cap}`;
+    const pr = people / cap;
+    $("peopleBar").style.width = pr * 100 + "%";
+    $("peopleBar").style.background = pr >= .8 ? "#e0524a" : pr >= .5 ? "#e8c547" : "#3fbf7f";
+    const [label, color] = aqLevel(sim.pm);
+    $("aq").querySelector("span").textContent = label;
+    $("aq").querySelector(".sg-dot").style.background = color;
+    $("aqSub").textContent = `PM2.5 ${Math.round(sim.pm)} µg/m³ · 換氣${sim.fan ? "加強中" : "正常"}${pr >= .8 ? " · 人多擁擠" : ""}`;
+    const el = elapsedSec(), limit = +$("remindAt").value * 60;
+    $("timer").textContent = mmss(el);
+    const tr = Math.min(1, el / limit);
+    $("timerBar").style.width = tr * 100 + "%";
+    $("timerBar").style.background = el >= limit ? "#e0524a" : tr >= .8 ? "#f08c3a" : "var(--cream)";
+    $("timer").classList.toggle("over", el >= limit);
+  }
+
+  /* 健康提醒 */
+  function openRemind(el) {
+    session.reminded += 1;
+    const m = Math.floor(el / 60);
+    $("remindTitle").textContent = `你已經待了 ${m} 分鐘`;
+    $("remindText").textContent = session.reminded === 1
+      ? "長時間待在吸菸室，二手菸裡的細懸浮微粒和一氧化碳會在身體裡累積。建議先離開到通風的地方，喝杯水、深呼吸一下。"
+      : "休息一下吧！如果想試著少抽一點或戒菸，可以撥打國民健康署免付費戒菸專線 0800-636363（週一至週六 9:00–21:00）。";
+    $("remind").hidden = false;
+    writeDuration();
+    $("snooze").focus({ preventScroll: true });
+  }
+  function closeRemind() { $("remind").hidden = true; }
+  $("snooze").onclick = () => { if (session) { session.nextRemind = elapsedSec() + SNOOZE_S; saveSession(); } closeRemind(); };
+  $("end").onclick = () => {
+    closeRemind();
+    if (typeof window.navigate === "function") window.navigate("dashboard"); else location.hash = "dashboard";
+  };
+  $("remindAt").addEventListener("input", () => { if (session) { session.nextRemind = null; saveSession(); } });
+
+  $("infoToggle").onclick = () => {
+    const open = $("infoBody").hidden;
+    $("infoBody").hidden = !open;
+    $("infoToggle").setAttribute("aria-expanded", String(open));
+    $("info").classList.toggle("collapsed", !open);
+  };
+  $("infoShow").addEventListener("change", () => { $("info").hidden = !$("infoShow").checked; });
+
+  window.addEventListener("pagehide", () => { if (visible && session) { writeDuration(); session.lastLeave = Date.now(); saveSession(); } });
+  document.addEventListener("sg:logout", () => { endSession(); try { sessionStorage.removeItem(SESSION_KEY); } catch {} });
+
   /* ================= 主迴圈 ================= */
   function frame(now) {
     requestAnimationFrame(frame);
@@ -480,6 +606,7 @@
     ctx.strokeStyle = "rgba(255,255,255,.08)";
     ctx.beginPath(); ctx.roundRect(g.x + 5, g.y + 5, g.w - 10, g.h - 10, 14); ctx.stroke();
     camDraw();
+    simulate(dt);
 
     $("status").textContent =
       (paused ? "已暫停" : inside(camLock() ? null : pointer) ? "煙霧輸入中" : sensorActive ? "Arduino 輸入中 · " + Math.round(sensor.level * 100) + "%" : ((auto && !camLock()) || camOn) ? (camOn ? "鏡頭觸發中" : "自動演出中") : "等待觸碰") +
@@ -505,11 +632,16 @@
     if (MU && musicWanted && curMelody && (MU.isPlaying() || MU.canPlay())) MU.play(curMelody);
     /* 回到這頁時，若之前開著瀏覽器鏡頭追蹤就重新開啟 */
     if (camWant && $("csrc").value === "browser" && !camMode) camStartBrowser();
+    startSession();
+    renderInfo();
+    if (!infoTimer) infoTimer = setInterval(renderInfo, 500);
   }
   document.addEventListener("sg:page", (e) => {
     if (e.detail === "glass") onEnter();
     else {
       visible = false; pointer = null;
+      endSession();
+      if (infoTimer) { clearInterval(infoTimer); infoTimer = null; }
       if (MU && e.detail !== "quiz") MU.stop();
       if (document.fullscreenElement === stage) document.exitFullscreen().catch(() => {});
       /* 離開時釋放瀏覽器鏡頭，讓掃臉頁可以使用 */

@@ -322,6 +322,12 @@ function createMemberData() {
   };
 }
 
+/* 吸菸時長：6分12秒、45秒 */
+function fmtDuration(sec) {
+  sec = Math.max(0, Math.round(sec));
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return m ? `${m}分${s ? s + "秒" : ""}` : `${s}秒`;
+}
 function renderMemberData(data) {
   const set = (k, v) => document.querySelectorAll(`[data-stat="${k}"]`).forEach((el) => (el.textContent = v));
   set("age", data.age);
@@ -348,7 +354,8 @@ function renderMemberData(data) {
     `<div class="rec head"><span>日期</span><span>時間</span><span>菸品品牌</span><span>支數</span></div>` +
     data.records.slice(0, 3).map((r) => {
       const d = new Date(r.time);
-      return `<div class="rec"><span>${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())}</span><span>${pad(d.getHours())}:${pad(d.getMinutes())}</span><span>${esc(r.brand)}</span><span>${esc(r.count)}</span></div>`;
+      const dur = r.duration > 0 ? ` <small class="rec-dur">· ${fmtDuration(r.duration)}</small>` : "";
+      return `<div class="rec"><span>${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())}</span><span>${pad(d.getHours())}:${pad(d.getMinutes())}</span><span>${esc(r.brand)}${dur}</span><span>${esc(r.count)}</span></div>`;
     }).join("");
 }
 
@@ -381,6 +388,19 @@ function loadMemberProfile(profile) {
 }
 window.SGMember = {
   get: () => memberData,
+  lastAuto: null,
+  /* 把這次在煙霧玻璃頁的實際時長寫進紀錄，並用真實時長更新「平均每支時長」 */
+  setDuration(time, sec) {
+    const r = memberData.records.find((x) => x.time === time);
+    if (!r) return false;
+    r.duration = Math.max(0, Math.round(sec));
+    const ds = memberData.records.filter((x) => x.duration >= 30).map((x) => x.duration);
+    if (ds.length) memberData.minutes = Math.max(1, Math.round(ds.reduce((a, b) => a + b, 0) / ds.length / 60));
+    persistMember();
+    renderMemberData(memberData);
+    return true;
+  },
+  fmtDuration,
   set(data) { memberData = rollDays(data); persistMember(); renderMemberData(memberData); },
   load: loadMemberProfile,
   fresh: createMemberData,
@@ -390,18 +410,16 @@ window.SGMember = {
 
 /* 今日吸菸頻率的「+」：新增一次吸菸（隨機品牌），今日、近一週、菸品紀錄會一起更新 */
 function addSmokeRecord() {
-  memberData.records.unshift({
-    time: Date.now(),
-    brand: BRANDS[rand(0, BRANDS.length - 1)],
-    count: 1
-  });
+  const record = { time: Date.now(), brand: BRANDS[rand(0, BRANDS.length - 1)], count: 1 };
+  memberData.records.unshift(record);
   memberData.records = memberData.records.slice(0, 10);
   rollDays(memberData);
   memberData.week[6] += 1;
   persistMember();
   renderMemberData(memberData);
+  return record;
 }
-document.querySelector("#add-record").addEventListener("click", addSmokeRecord);
+document.querySelector("#add-record").addEventListener("click", () => addSmokeRecord());
 
 /* 進入「煙霧玻璃」頁＝開始一次吸菸，今日吸菸 +1
    （3 分鐘內重新整理或來回切換頁面不重複計算） */
@@ -411,8 +429,14 @@ document.addEventListener("sg:page", (e) => {
   if (e.detail !== "glass" || memberData.autoCount === false) return;
   const lastCount = Number(store.get(LAST_COUNT_KEY)) || 0;
   if (Date.now() - lastCount < COUNT_COOLDOWN) return;
+  /* 離開煙霧玻璃頁不到 3 分鐘就回來：算同一次吸菸，繼續計時，不重複 +1 */
+  let session = null;
+  try { session = JSON.parse(sessionStorage.getItem("smokyGlassSession")); } catch {}
+  if (session && session.lastLeave && Date.now() - session.lastLeave < COUNT_COOLDOWN && session.who === (store.get(NAME_KEY) || "")) return;
   store.set(LAST_COUNT_KEY, String(Date.now()));
-  addSmokeRecord();
+  const record = addSmokeRecord();
+  /* 讓煙霧玻璃頁知道這次進來新增的是哪一筆，離開時把時長寫進去 */
+  window.SGMember.lastAuto = { time: record.time, at: Date.now() };
 });
 
 /* ================= 密碼（前端雜湊，只存在這台裝置） ================= */
@@ -461,7 +485,9 @@ loginForm.addEventListener("submit", async (e) => {
 document.querySelector("#register").addEventListener("click", () => navigate("face"));
 
 function logout() {
-  for (const k of [NAME_KEY, MEMBER_ID_KEY, "smokyGlassExpression", "smokyGlassMood", "smokyGlassLastCount"]) {
+  /* 先讓煙霧玻璃頁把這次的時長寫進目前會員的紀錄 */
+  document.dispatchEvent(new CustomEvent("sg:logout"));
+  for (const k of [NAME_KEY, MEMBER_ID_KEY, "smokyGlassExpression", "smokyGlassMood", "smokyGlassLastCount", "smokyGlassSession"]) {
     try { sessionStorage.removeItem(k); } catch {}
   }
   memberData = rollDays(createMemberData());

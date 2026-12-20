@@ -524,6 +524,35 @@
             <span class="sg-badge">● LIVE SIMULATION / GLASS 01</span>
             <span class="sg-caption" id="g-caption">PRESS &amp; HOLD · 按住玻璃產生煙霧</span>
             <span class="sg-gen" id="g-gen"></span>
+
+            <!-- 即時資訊面板（人數、空氣品質為模擬數據；計時為真實時間） -->
+            <div class="sg-info" id="g-info">
+              <button class="sg-info-head" id="g-infoToggle" type="button" aria-expanded="true" aria-controls="g-infoBody">
+                <span>即時資訊</span><i aria-hidden="true">▾</i>
+              </button>
+              <div class="sg-info-body" id="g-infoBody">
+                <div class="sg-info-row"><span>目前人數</span><strong id="g-people">—</strong></div>
+                <div class="sg-meter"><i id="g-peopleBar"></i></div>
+                <div class="sg-info-row"><span>空氣品質</span><strong id="g-aq"><b class="sg-dot"></b><span>—</span></strong></div>
+                <p class="sg-info-sub" id="g-aqSub">—</p>
+                <div class="sg-info-row timer"><span>本次吸菸</span><strong id="g-timer">00:00</strong></div>
+                <div class="sg-meter"><i id="g-timerBar"></i></div>
+                <p class="sg-info-note">＊人數、空氣品質為模擬數據</p>
+              </div>
+            </div>
+
+            <!-- 健康提醒 -->
+            <div class="sg-remind" id="g-remind" role="alertdialog" aria-modal="false" aria-labelledby="g-remindTitle" aria-describedby="g-remindText" hidden>
+              <div class="sg-remind-card">
+                <p class="sg-remind-icon" aria-hidden="true">⏱</p>
+                <h3 id="g-remindTitle">已經待了 10 分鐘</h3>
+                <p id="g-remindText"></p>
+                <div class="sg-row">
+                  <button class="sg-btn light" id="g-snooze" type="button">再待 5 分鐘</button>
+                  <button class="sg-btn light primary" id="g-end" type="button">結束這次吸菸</button>
+                </div>
+              </div>
+            </div>
           </section>
 
           <aside class="sg-panel" id="g-controls">
@@ -589,6 +618,13 @@
               <button id="g-ccal" class="sg-btn light wide" type="button">把目前距離設為參考</button>
               <label>即時距離 <output id="g-craw">—</output></label>
               <label>目前分數 <output id="g-cheat">0</output></label>
+            </details>
+
+            <details><summary>06 / 即時資訊</summary>
+              <p>玻璃左上角顯示目前人數、空氣品質（模擬數據）和這次的吸菸計時（真實時間）。離開這一頁時，這次的時長會寫進菸品紀錄，並用來計算「平均每支時長」。</p>
+              <label class="sg-check light"><input type="checkbox" id="g-infoShow" checked> 顯示即時資訊面板</label>
+              <label for="g-remindAt">健康提醒時間 <output id="g-remindAtOut"></output></label><input id="g-remindAt" type="range" min="1" max="30" value="10">
+              <label for="g-cap">吸菸室容量 <output id="g-capOut"></output></label><input id="g-cap" type="range" min="4" max="20" value="10">
             </details>
 
             <div class="sg-actions">

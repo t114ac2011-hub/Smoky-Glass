@@ -298,3 +298,74 @@ form.sg-step[hidden] { display: none; }
   .sg-melody-name { font-size: 17px; }
   .sg-melody.dark .sg-melody-name { font-size: 15px; }
 }
+
+/* ================= 即時資訊面板 ================= */
+.sg-info {
+  position: absolute; z-index: 2; left: calc(7.5% + 18px); top: calc(12% + 18px); width: 300px;
+  border: 1px solid rgb(255 245 237 / 28%); border-radius: 16px;
+  background: rgb(17 39 92 / 55%); color: var(--cream);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 20%);
+  font-size: 17px;
+}
+.sg-info[hidden] { display: none; }
+.sg-info-head {
+  display: flex; justify-content: space-between; align-items: center; width: 100%;
+  padding: 14px 18px; border: 0; background: none; color: inherit;
+  font-family: var(--serif); font-size: 18px; font-weight: 700; letter-spacing: .12em; cursor: pointer;
+}
+.sg-info-head i { font-style: normal; transition: transform .2s; }
+.sg-info.collapsed .sg-info-head i { transform: rotate(-90deg); }
+.sg-info-body { display: flex; flex-direction: column; gap: 6px; padding: 0 18px 14px; }
+.sg-info-body[hidden] { display: none; }
+.sg-info-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-top: 6px; color: rgb(255 245 237 / 80%); }
+.sg-info-row strong { display: inline-flex; align-items: center; gap: 8px; color: var(--cream); font-size: 20px; font-variant-numeric: tabular-nums; }
+.sg-info-row.timer strong { font-size: 28px; letter-spacing: .04em; }
+.sg-info-row.timer strong.over { color: #ff8a80; }
+.sg-dot { width: 12px; height: 12px; border-radius: 50%; background: #888; box-shadow: 0 0 8px currentColor; }
+.sg-info-sub { font-size: 14px; color: rgb(255 245 237 / 70%); }
+.sg-meter { height: 6px; border-radius: 3px; background: rgb(255 245 237 / 18%); overflow: hidden; }
+.sg-meter i { display: block; width: 0; height: 100%; border-radius: 3px; transition: width .5s, background .5s; }
+.sg-info-note { margin-top: 6px; font-size: 12px; color: rgb(255 245 237 / 55%); }
+.sg-stage:fullscreen .sg-info { left: calc(2% + 18px); top: calc(4% + 18px); }
+
+/* 健康提醒 */
+.sg-remind {
+  position: absolute; z-index: 3; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: rgb(5 10 30 / 45%);
+}
+.sg-remind[hidden] { display: none; }
+.sg-remind-card {
+  width: min(560px, 86%); padding: 36px 40px;
+  border: 1px solid rgb(255 245 237 / 30%); border-radius: 20px;
+  background: rgb(17 39 92 / 92%); color: var(--cream); text-align: center;
+  box-shadow: 0 20px 60px rgb(0 0 0 / 35%);
+  animation: sg-pop .35s ease-out;
+}
+.sg-remind-icon { font-size: 44px; }
+.sg-remind-card h3 { margin: 8px 0 14px; font-family: var(--serif); font-size: 32px; }
+.sg-remind-card p { font-size: 19px; line-height: 1.75; color: rgb(255 245 237 / 85%); }
+.sg-remind-card .sg-row { margin-top: 24px; }
+@keyframes sg-pop { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: none; } }
+
+/* 紀錄裡的時長 */
+.rec-dur { font-size: .8em; opacity: .7; }
+
+@media (max-width: 820px) {
+  .sg-info { left: 10px; top: 40px; width: 168px; border-radius: 12px; font-size: 11px; }
+  .sg-info-head { padding: 8px 10px; font-size: 12px; }
+  .sg-info-body { gap: 3px; padding: 0 10px 8px; }
+  .sg-info-row { margin-top: 2px; }
+  .sg-info-row strong { font-size: 13px; gap: 5px; }
+  .sg-info-row.timer strong { font-size: 17px; }
+  .sg-dot { width: 8px; height: 8px; }
+  .sg-info-sub { font-size: 10px; }
+  .sg-meter { height: 4px; }
+  .sg-info-note { font-size: 9px; }
+  .sg-remind-card { padding: 22px 18px; }
+  .sg-remind-icon { font-size: 30px; }
+  .sg-remind-card h3 { font-size: 21px; }
+  .sg-remind-card p { font-size: 14px; }
+  .sg-remind-card .sg-row { flex-direction: column; margin-top: 16px; }
+}
