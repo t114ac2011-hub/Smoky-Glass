@@ -414,6 +414,59 @@
     mon.style.borderColor = camOn ? "#7fd4a8" : "rgba(255,245,237,.2)";
   }
 
+  /* ================= 背景：掃臉畫面 ================= */
+  /* 把掃臉畫面處理成藝術風格，放在玻璃後方，像隔著霧面玻璃看見自己的倒影 */
+  const BG_KEY = "smokyGlassBgMode";
+  const PALETTES = {
+    /* 依亮度對應的色票：[位置, R, G, B] */
+    duotone: [[0, 6, 14, 40], [.35, 17, 39, 92], [.7, 74, 116, 186], [1, 248, 236, 222]],
+    glow: [[0, 20, 10, 24], [.4, 92, 44, 58], [.75, 226, 140, 96], [1, 255, 236, 200]],
+    mono: [[0, 10, 12, 18], [.5, 96, 100, 110], [1, 236, 236, 232]],
+  };
+  try { const v = localStorage.getItem(BG_KEY); if (v && [...$("bgmode").options].some((o) => o.value === v)) $("bgmode").value = v; } catch {}
+  let bgKey = null, bgJob = 0;
+  function stylize(img, mode) {
+    const w = Math.min(960, img.naturalWidth), h = Math.round(img.naturalHeight * w / img.naturalWidth);
+    const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+    const cx = cv.getContext("2d");
+    cx.drawImage(img, 0, 0, w, h);
+    const data = cx.getImageData(0, 0, w, h), px = data.data, stops = PALETTES[mode];
+    /* 查表：亮度 0~255 → 顏色（加一點對比的 S 曲線） */
+    const lut = new Uint8ClampedArray(256 * 3);
+    for (let i = 0; i < 256; i++) {
+      let t = i / 255; t = t * t * (3 - 2 * t);
+      let k = 1; while (k < stops.length - 1 && t > stops[k][0]) k++;
+      const [p0, r0, g0, b0] = stops[k - 1], [p1, r1, g1, b1] = stops[k], f = (t - p0) / (p1 - p0 || 1);
+      lut[i * 3] = r0 + (r1 - r0) * f; lut[i * 3 + 1] = g0 + (g1 - g0) * f; lut[i * 3 + 2] = b0 + (b1 - b0) * f;
+    }
+    for (let i = 0; i < px.length; i += 4) {
+      const l = Math.round(px[i] * .299 + px[i + 1] * .587 + px[i + 2] * .114) * 3;
+      px[i] = lut[l]; px[i + 1] = lut[l + 1]; px[i + 2] = lut[l + 2];
+    }
+    cx.putImageData(data, 0, 0);
+    return cv.toDataURL("image/jpeg", .9);
+  }
+  function applyBg() {
+    let shot = null;
+    try { shot = sessionStorage.getItem("smokyGlassFaceShot"); } catch {}
+    const mode = $("bgmode").value;
+    for (const o of $("bgmode").options) if (o.value !== "default") o.disabled = !shot;
+    $("bgHint").textContent = shot ? "掃臉時的畫面只存在這個分頁，登出或關閉分頁就會刪除。" : "用「掃臉登入／註冊」登入後，就能把掃臉畫面當作玻璃背景。";
+    if (!shot || mode === "default") { stage.classList.remove("has-photo"); return; }
+    const key = mode + shot.length + shot.slice(-40);
+    stage.dataset.bg = mode;
+    if (key === bgKey) { stage.classList.add("has-photo"); return; }
+    const job = ++bgJob, img = new Image();
+    img.onload = () => {
+      if (job !== bgJob) return;
+      $("bg").src = stylize(img, mode);
+      bgKey = key;
+      stage.classList.add("has-photo");
+    };
+    img.src = shot;
+  }
+  $("bgmode").addEventListener("change", () => { try { localStorage.setItem(BG_KEY, $("bgmode").value); } catch {} applyBg(); });
+
   /* ================= 即時資訊面板 ================= */
   /* 人數、空氣品質是模擬數據；吸菸計時是真實時間，離開時寫進紀錄 */
   const SESSION_KEY = "smokyGlassSession", RESUME_MS = 3 * 60 * 1000, SNOOZE_S = 5 * 60;
@@ -633,6 +686,7 @@
     /* 回到這頁時，若之前開著瀏覽器鏡頭追蹤就重新開啟 */
     if (camWant && $("csrc").value === "browser" && !camMode) camStartBrowser();
     startSession();
+    applyBg();
     renderInfo();
     if (!infoTimer) infoTimer = setInterval(renderInfo, 500);
   }

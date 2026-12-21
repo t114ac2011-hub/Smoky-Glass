@@ -17,6 +17,7 @@
   const CUR_KEY = "smokyGlassMemberId";       /* sessionStorage：目前成員 */
   const NAME_KEY = "smokyGlassMemberName";    /* sessionStorage：與原網站共用的名字 */
   const EXPR_KEY = "smokyGlassExpression";    /* sessionStorage：掃臉時的表情 */
+  const SHOT_KEY = "smokyGlassFaceShot";      /* sessionStorage：掃臉畫面（煙霧玻璃背景用，關閉分頁即刪除） */
   const MATCH = 0.5;                          /* 特徵距離小於此值視為同一人 */
   const SAMPLES = 6;                          /* 取幾張臉平均 */
 
@@ -190,12 +191,27 @@
     }
   }
 
+  /* 拍下掃臉完成的畫面（鏡像，和使用者看到的一樣），給煙霧玻璃當背景 */
+  function saveSnapshot() {
+    try {
+      const vw = video.videoWidth || 640, vh = video.videoHeight || 480;
+      const k = Math.min(1, 960 / vw);
+      const cv = document.createElement("canvas");
+      cv.width = Math.round(vw * k); cv.height = Math.round(vh * k);
+      const cx = cv.getContext("2d");
+      cx.translate(cv.width, 0); cx.scale(-1, 1);
+      cx.drawImage(video, 0, 0, cv.width, cv.height);
+      ss.set(SHOT_KEY, cv.toDataURL("image/jpeg", 0.85));
+    } catch (e) { console.warn(e); }
+  }
+
   function finishScan(samples, exprSum) {
     const d = average(samples);
     lastDesc = d;
     lastExpr = {};
     for (const k of Object.keys(exprSum)) lastExpr[k] = Math.round(exprSum[k] / samples.length * 1000) / 1000;
     ss.set(EXPR_KEY, JSON.stringify(lastExpr));
+    saveSnapshot();
     stopCamera(true);
     tip("掃描完成");
 
@@ -277,6 +293,7 @@
     lastDesc = null;
     matched = null;
     ss.del(EXPR_KEY);
+    ss.del(SHOT_KEY);
     $("f-new-title").textContent = "訪客登入（不儲存臉部資料）";
     status("以訪客身分使用，名字和紀錄只保留到關閉分頁為止。");
     step("new");
@@ -301,6 +318,7 @@
       if (!r.ok) { status(r.error); return; }
       $("f-password").value = "";
       ss.del(EXPR_KEY);
+      ss.del(SHOT_KEY);
       stopCamera();
       if (typeof window.navigate === "function") window.navigate("quiz"); else location.hash = "quiz";
     } finally {

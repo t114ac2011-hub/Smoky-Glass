@@ -369,3 +369,35 @@ form.sg-step[hidden] { display: none; }
   .sg-remind-card p { font-size: 14px; }
   .sg-remind-card .sg-row { flex-direction: column; margin-top: 16px; }
 }
+
+/* ================= 煙霧玻璃背景：掃臉畫面 ================= */
+.sg-stage > .bgimg { transition: opacity 1.2s; }
+.sg-stage-photo {
+  position: absolute; inset: -5%; width: 110%; height: 110%;
+  object-fit: cover; opacity: 0; pointer-events: none;
+  filter: blur(4px) brightness(.88) saturate(1.1);
+  transition: opacity 1.4s ease;
+  animation: sg-drift 38s ease-in-out infinite alternate;
+}
+.sg-stage-photo:not([src]), .sg-stage-photo[src=""] { display: none; }
+.sg-stage-vignette {
+  position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 1.4s ease;
+  background:
+    radial-gradient(ellipse 75% 70% at 50% 46%, transparent 40%, rgb(5 12 35 / 70%) 100%),
+    linear-gradient(180deg, rgb(5 12 35 / 45%) 0%, transparent 22%, transparent 76%, rgb(5 12 35 / 55%) 100%);
+}
+.sg-stage.has-photo > .bgimg { opacity: 0; }
+.sg-stage.has-photo .sg-stage-photo, .sg-stage.has-photo .sg-stage-vignette { opacity: 1; }
+.sg-stage[data-bg="glow"] .sg-stage-vignette {
+  background:
+    radial-gradient(ellipse 75% 70% at 50% 46%, transparent 40%, rgb(30 10 20 / 70%) 100%),
+    linear-gradient(180deg, rgb(30 10 20 / 40%) 0%, transparent 22%, transparent 76%, rgb(30 10 20 / 50%) 100%);
+}
+.sg-stage[data-bg="mono"] .sg-stage-photo { filter: blur(4px) brightness(.78) contrast(1.05); }
+@keyframes sg-drift {
+  from { transform: scale(1) translate(0, 0); }
+  to { transform: scale(1.06) translate(-1.6%, -1.2%); }
+}
+@media (prefers-reduced-motion: reduce) { .sg-stage-photo { animation: none; } }
+#g-bgHint { font-size: 15px; }
+@media (max-width: 820px) { #g-bgHint { font-size: 12px; } }

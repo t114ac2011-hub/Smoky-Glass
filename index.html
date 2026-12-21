@@ -395,7 +395,7 @@
 
             <!-- 步驟：開始 -->
             <div class="sg-step" data-step="intro">
-              <label class="sg-check"><input type="checkbox" id="f-consent"> 我同意以數字特徵的形式，把臉部資料儲存在這台裝置的瀏覽器中（不會上傳到任何伺服器，可隨時刪除）。</label>
+              <label class="sg-check"><input type="checkbox" id="f-consent"> 我同意以數字特徵的形式，把臉部資料儲存在這台裝置的瀏覽器中（不會上傳到任何伺服器，可隨時刪除）。掃臉時的畫面只會暫時當作煙霧玻璃的背景，登出或關閉分頁就會刪除。</label>
               <button type="button" class="sg-btn primary wide" id="f-start">掃臉登入／註冊</button>
               <button type="button" class="sg-btn wide" id="f-pw">用帳號密碼登入</button>
               <button type="button" class="sg-link" id="f-skip">不掃臉，以訪客身分輸入名字</button>
@@ -519,6 +519,9 @@
         <div class="sg-layout">
           <section class="sg-stage" id="g-stage" aria-label="煙霧玻璃互動區">
             <img class="bgimg" src="images/home2.PNG" alt="">
+            <!-- 掃臉畫面背景（藝術處理後放在玻璃後方） -->
+            <img class="sg-stage-photo" id="g-bg" alt="">
+            <div class="sg-stage-vignette" aria-hidden="true"></div>
             <canvas id="g-canvas" aria-label="按住玻璃範圍產生煙霧"></canvas>
             <button class="sg-btn sg-exit" id="g-exitFullscreen" type="button">退出全螢幕</button>
             <span class="sg-badge">● LIVE SIMULATION / GLASS 01</span>
@@ -585,6 +588,14 @@
             </details>
 
             <details><summary>02 / 玻璃表面</summary>
+              <label for="g-bgmode">背景</label>
+              <select id="g-bgmode">
+                <option value="duotone">我的掃臉畫面・藍調倒影</option>
+                <option value="glow">我的掃臉畫面・暖光柔焦</option>
+                <option value="mono">我的掃臉畫面・黑白霧面</option>
+                <option value="default">網站預設背景</option>
+              </select>
+              <p id="g-bgHint"></p>
               <label for="g-material">材質</label><select id="g-material"><option value="frost">重磨砂玻璃</option><option value="clear">透明玻璃</option></select>
               <label for="g-frost">磨砂強度 <output id="g-frostOut"></output></label><input id="g-frost" type="range" min="10" max="100" value="80">
             </details>

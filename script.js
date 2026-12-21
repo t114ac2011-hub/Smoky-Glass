@@ -487,7 +487,7 @@ document.querySelector("#register").addEventListener("click", () => navigate("fa
 function logout() {
   /* 先讓煙霧玻璃頁把這次的時長寫進目前會員的紀錄 */
   document.dispatchEvent(new CustomEvent("sg:logout"));
-  for (const k of [NAME_KEY, MEMBER_ID_KEY, "smokyGlassExpression", "smokyGlassMood", "smokyGlassLastCount", "smokyGlassSession"]) {
+  for (const k of [NAME_KEY, MEMBER_ID_KEY, "smokyGlassExpression", "smokyGlassMood", "smokyGlassLastCount", "smokyGlassSession", "smokyGlassFaceShot"]) {
     try { sessionStorage.removeItem(k); } catch {}
   }
   memberData = rollDays(createMemberData());
