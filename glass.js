@@ -416,7 +416,7 @@
 
   /* ================= 背景：掃臉畫面 ================= */
   /* 把掃臉畫面處理成藝術風格，放在玻璃後方，像隔著霧面玻璃看見自己的倒影 */
-  const BG_KEY = "smokyGlassBgMode";
+  const BG_KEY = "smokyGlassBgMode2";   /* 預設改為原色模糊 */
   const PALETTES = {
     /* 依亮度對應的色票：[位置, R, G, B] */
     duotone: [[0, 6, 14, 40], [.35, 17, 39, 92], [.7, 74, 116, 186], [1, 248, 236, 222]],
@@ -456,6 +456,8 @@
     const key = mode + shot.length + shot.slice(-40);
     stage.dataset.bg = mode;
     if (key === bgKey) { stage.classList.add("has-photo"); return; }
+    /* 原色：不改顏色，只用 CSS 模糊 */
+    if (mode === "original") { $("bg").src = shot; bgKey = key; stage.classList.add("has-photo"); return; }
     const job = ++bgJob, img = new Image();
     img.onload = () => {
       if (job !== bgJob) return;
