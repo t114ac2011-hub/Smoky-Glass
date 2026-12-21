@@ -649,10 +649,12 @@
     ctx.save();
     ctx.beginPath(); ctx.roundRect(g.x, g.y, g.w, g.h, 18); ctx.clip();
     const bg = ctx.createLinearGradient(g.x, g.y, g.x + g.w, g.y + g.h);
-    bg.addColorStop(0, isFrost ? `rgba(205,225,250,${.2 + f * .22})` : "rgba(210,232,255,.07)");
-    bg.addColorStop(1, isFrost ? `rgba(145,180,220,${.12 + f * .2})` : "rgba(210,232,255,.02)");
+    /* 原色掃臉背景：玻璃只留極淡的一層，不蓋白霧，讓照片保持本來的顏色 */
+    const tint = stage.classList.contains("has-photo") && stage.dataset.bg === "original" ? .12 : 1;
+    bg.addColorStop(0, isFrost ? `rgba(205,225,250,${(.2 + f * .22) * tint})` : "rgba(210,232,255,.07)");
+    bg.addColorStop(1, isFrost ? `rgba(145,180,220,${(.12 + f * .2) * tint})` : "rgba(210,232,255,.02)");
     ctx.fillStyle = bg; ctx.fillRect(g.x, g.y, g.w, g.h);
-    if (isFrost) { ctx.globalAlpha = f; ctx.fillStyle = ctx.createPattern(noise, "repeat"); ctx.fillRect(g.x, g.y, g.w, g.h); ctx.globalAlpha = 1; }
+    if (isFrost) { ctx.globalAlpha = f * (tint < 1 ? .3 : 1); ctx.fillStyle = ctx.createPattern(noise, "repeat"); ctx.fillRect(g.x, g.y, g.w, g.h); ctx.globalAlpha = 1; }
     ctx.globalCompositeOperation = "screen";
     for (const q of particles) P.draw(ctx, q, isFrost);
     ctx.restore();

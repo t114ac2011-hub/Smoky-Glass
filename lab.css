@@ -393,12 +393,11 @@ form.sg-step[hidden] { display: none; }
     radial-gradient(ellipse 75% 70% at 50% 46%, transparent 40%, rgb(30 10 20 / 70%) 100%),
     linear-gradient(180deg, rgb(30 10 20 / 40%) 0%, transparent 22%, transparent 76%, rgb(30 10 20 / 50%) 100%);
 }
-.sg-stage[data-bg="original"] .sg-stage-photo { filter: blur(12px) brightness(.85) saturate(1.05); }
-.sg-stage[data-bg="original"] .sg-stage-vignette {
-  background:
-    radial-gradient(ellipse 75% 70% at 50% 46%, transparent 45%, rgb(0 0 0 / 55%) 100%),
-    linear-gradient(180deg, rgb(0 0 0 / 35%) 0%, transparent 22%, transparent 76%, rgb(0 0 0 / 45%) 100%);
-}
+.sg-stage[data-bg="original"] .sg-stage-photo { filter: blur(12px); }
+.sg-stage[data-bg="original"] .sg-stage-vignette { display: none; }
+/* 原色背景可能很亮：角落的小字加陰影保持清楚 */
+.sg-stage[data-bg="original"].has-photo .sg-badge,
+.sg-stage[data-bg="original"].has-photo .sg-caption { color: #fff; text-shadow: 0 1px 6px rgb(0 0 0 / 70%), 0 0 2px rgb(0 0 0 / 60%); }
 .sg-stage[data-bg="mono"] .sg-stage-photo { filter: blur(4px) brightness(.78) contrast(1.05); }
 @keyframes sg-drift {
   from { transform: scale(1) translate(0, 0); }
