@@ -375,11 +375,11 @@ form.sg-step[hidden] { display: none; }
 .sg-stage-photo {
   position: absolute; inset: -5%; width: 110%; height: 110%;
   object-fit: cover; opacity: 0; pointer-events: none;
-  filter: blur(4px) brightness(.88) saturate(1.1);
+  filter: blur(var(--bg-blur, 12px)) brightness(.88) saturate(1.1);
   transition: opacity 1.4s ease;
   animation: sg-drift 38s ease-in-out infinite alternate;
 }
-.sg-stage-photo:not([src]), .sg-stage-photo[src=""] { display: none; }
+img.sg-stage-photo:not([src]), img.sg-stage-photo[src=""] { display: none; }
 .sg-stage-vignette {
   position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 1.4s ease;
   background:
@@ -393,12 +393,13 @@ form.sg-step[hidden] { display: none; }
     radial-gradient(ellipse 75% 70% at 50% 46%, transparent 40%, rgb(30 10 20 / 70%) 100%),
     linear-gradient(180deg, rgb(30 10 20 / 40%) 0%, transparent 22%, transparent 76%, rgb(30 10 20 / 50%) 100%);
 }
-.sg-stage[data-bg="original"] .sg-stage-photo { filter: blur(12px); }
+.sg-stage[data-bg="original"] .sg-stage-photo { filter: blur(var(--bg-blur, 12px)); }
 .sg-stage[data-bg="original"] .sg-stage-vignette { display: none; }
 /* 原色背景可能很亮：角落的小字加陰影保持清楚 */
 .sg-stage[data-bg="original"].has-photo .sg-badge,
 .sg-stage[data-bg="original"].has-photo .sg-caption { color: #fff; text-shadow: 0 1px 6px rgb(0 0 0 / 70%), 0 0 2px rgb(0 0 0 / 60%); }
-.sg-stage[data-bg="mono"] .sg-stage-photo { filter: blur(4px) brightness(.78) contrast(1.05); }
+.sg-stage[data-bg="mono"] .sg-stage-photo { filter: blur(var(--bg-blur, 12px)) brightness(.78) contrast(1.05); }
+.sg-panel select:disabled { opacity: .45; }
 @keyframes sg-drift {
   from { transform: scale(1) translate(0, 0); }
   to { transform: scale(1.06) translate(-1.6%, -1.2%); }

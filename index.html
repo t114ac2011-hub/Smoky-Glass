@@ -521,6 +521,7 @@
             <img class="bgimg" src="images/home2.PNG" alt="">
             <!-- 掃臉畫面背景（藝術處理後放在玻璃後方） -->
             <img class="sg-stage-photo" id="g-bg" alt="">
+            <canvas class="sg-stage-photo" id="g-bglive" aria-hidden="true"></canvas>
             <div class="sg-stage-vignette" aria-hidden="true"></div>
             <canvas id="g-canvas" aria-label="按住玻璃範圍產生煙霧"></canvas>
             <button class="sg-btn sg-exit" id="g-exitFullscreen" type="button">退出全螢幕</button>
@@ -588,14 +589,20 @@
             </details>
 
             <details><summary>02 / 玻璃表面</summary>
-              <label for="g-bgmode">背景</label>
-              <select id="g-bgmode">
+              <label for="g-bgsrc">背景來源</label>
+              <select id="g-bgsrc">
                 <option value="default">網站預設背景（藍色）</option>
-                <option value="original">我的掃臉畫面・原色模糊</option>
-                <option value="duotone">我的掃臉畫面・藍調倒影</option>
-                <option value="glow">我的掃臉畫面・暖光柔焦</option>
-                <option value="mono">我的掃臉畫面・黑白霧面</option>
+                <option value="shot">掃臉畫面（登入時拍下）</option>
+                <option value="live">即時鏡頭畫面</option>
               </select>
+              <label for="g-bgstyle">背景風格</label>
+              <select id="g-bgstyle">
+                <option value="original">原色</option>
+                <option value="duotone">藍調倒影</option>
+                <option value="glow">暖光柔焦</option>
+                <option value="mono">黑白霧面</option>
+              </select>
+              <label for="g-bgblur">模糊程度 <output id="g-bgblurOut"></output></label><input id="g-bgblur" type="range" min="0" max="30" value="12">
               <p id="g-bgHint"></p>
               <label for="g-material">材質</label><select id="g-material"><option value="frost">重磨砂玻璃</option><option value="clear">透明玻璃</option></select>
               <label for="g-frost">磨砂強度 <output id="g-frostOut"></output></label><input id="g-frost" type="range" min="10" max="100" value="80">

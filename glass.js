@@ -414,65 +414,154 @@
     mon.style.borderColor = camOn ? "#7fd4a8" : "rgba(255,245,237,.2)";
   }
 
-  /* ================= 背景：掃臉畫面 ================= */
-  /* 把掃臉畫面處理成藝術風格，放在玻璃後方，像隔著霧面玻璃看見自己的倒影 */
-  const BG_KEY = "smokyGlassBgMode3";   /* 預設為網站原本的藍色背景 */
+  /* ================= 背景：預設／掃臉畫面／即時鏡頭 ================= */
+  /* 來源 × 風格 × 模糊程度，放在玻璃後方，像隔著霧面玻璃看見自己 */
+  const BG_PREF = { src: ["smokyGlassBgSrc", "default"], style: ["smokyGlassBgStyle", "original"], blur: ["smokyGlassBgBlur", "12"] };
+  const pref = (k) => { try { return localStorage.getItem(BG_PREF[k][0]) || BG_PREF[k][1]; } catch { return BG_PREF[k][1]; } };
+  const setPref = (k, v) => { try { localStorage.setItem(BG_PREF[k][0], v); } catch {} };
   const PALETTES = {
     /* 依亮度對應的色票：[位置, R, G, B] */
     duotone: [[0, 6, 14, 40], [.35, 17, 39, 92], [.7, 74, 116, 186], [1, 248, 236, 222]],
     glow: [[0, 20, 10, 24], [.4, 92, 44, 58], [.75, 226, 140, 96], [1, 255, 236, 200]],
     mono: [[0, 10, 12, 18], [.5, 96, 100, 110], [1, 236, 236, 232]],
   };
-  try { const v = localStorage.getItem(BG_KEY); if (v && [...$("bgmode").options].some((o) => o.value === v)) $("bgmode").value = v; } catch {}
-  let bgKey = null, bgJob = 0;
-  function stylize(img, mode) {
-    const w = Math.min(960, img.naturalWidth), h = Math.round(img.naturalHeight * w / img.naturalWidth);
-    const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
-    const cx = cv.getContext("2d");
-    cx.drawImage(img, 0, 0, w, h);
-    const data = cx.getImageData(0, 0, w, h), px = data.data, stops = PALETTES[mode];
-    /* 查表：亮度 0~255 → 顏色（加一點對比的 S 曲線） */
-    const lut = new Uint8ClampedArray(256 * 3);
+  const lutCache = {};
+  /* 查表：亮度 0~255 → 顏色（加一點對比的 S 曲線） */
+  function lutFor(style) {
+    if (lutCache[style]) return lutCache[style];
+    const stops = PALETTES[style], lut = new Uint8ClampedArray(256 * 3);
     for (let i = 0; i < 256; i++) {
       let t = i / 255; t = t * t * (3 - 2 * t);
       let k = 1; while (k < stops.length - 1 && t > stops[k][0]) k++;
       const [p0, r0, g0, b0] = stops[k - 1], [p1, r1, g1, b1] = stops[k], f = (t - p0) / (p1 - p0 || 1);
       lut[i * 3] = r0 + (r1 - r0) * f; lut[i * 3 + 1] = g0 + (g1 - g0) * f; lut[i * 3 + 2] = b0 + (b1 - b0) * f;
     }
+    return (lutCache[style] = lut);
+  }
+  function recolor(cx, w, h, style) {
+    if (!PALETTES[style]) return;
+    const data = cx.getImageData(0, 0, w, h), px = data.data, lut = lutFor(style);
     for (let i = 0; i < px.length; i += 4) {
       const l = Math.round(px[i] * .299 + px[i + 1] * .587 + px[i + 2] * .114) * 3;
       px[i] = lut[l]; px[i + 1] = lut[l + 1]; px[i + 2] = lut[l + 2];
     }
     cx.putImageData(data, 0, 0);
+  }
+  function stylize(img, style) {
+    const w = Math.min(960, img.naturalWidth), h = Math.round(img.naturalHeight * w / img.naturalWidth);
+    const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+    const cx = cv.getContext("2d");
+    cx.drawImage(img, 0, 0, w, h);
+    recolor(cx, w, h, style);
     return cv.toDataURL("image/jpeg", .9);
+  }
+
+  /* ---------- 即時鏡頭 ---------- */
+  const liveCv = $("bglive"), liveCx = liveCv.getContext("2d", { willReadFrequently: true });
+  let liveStream = null, liveVideo = null, liveRaf = null, liveLast = 0, liveStarting = null, liveStyle = "original";
+  async function startLive() {
+    if (liveStream) return;
+    if (liveStarting) return liveStarting;
+    liveStarting = (async () => {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error("這個瀏覽器無法使用鏡頭");
+      const v = { width: { ideal: 640 }, height: { ideal: 480 } };
+      const dev = (() => { try { return localStorage.getItem("smokyGlassCamDevice"); } catch { return null; } })();
+      if (dev) v.deviceId = { ideal: dev };
+      const stream = await navigator.mediaDevices.getUserMedia({ video: v, audio: false });
+      if ($("bgsrc").value !== "live" || !visible) { stream.getTracks().forEach((t) => t.stop()); return; }
+      liveStream = stream;
+      liveVideo = document.createElement("video");
+      liveVideo.playsInline = true; liveVideo.muted = true;
+      liveVideo.srcObject = stream;
+      await liveVideo.play();
+      /* 背景會模糊，不需要高解析度：480px 寬就夠，省效能 */
+      liveCv.width = 480;
+      liveCv.height = Math.round(480 * (liveVideo.videoHeight || 480) / (liveVideo.videoWidth || 640));
+      liveLoop();
+    })();
+    try { await liveStarting; } finally { liveStarting = null; }
+  }
+  function liveLoop(now = 0) {
+    liveRaf = requestAnimationFrame(liveLoop);
+    if (!visible || !liveVideo || liveVideo.readyState < 2 || now - liveLast < 40) return;  /* 約 25fps */
+    liveLast = now;
+    const w = liveCv.width, h = liveCv.height;
+    liveCx.save(); liveCx.translate(w, 0); liveCx.scale(-1, 1);   /* 鏡像，跟照鏡子一樣 */
+    liveCx.drawImage(liveVideo, 0, 0, w, h);
+    liveCx.restore();
+    recolor(liveCx, w, h, liveStyle);
+  }
+  function stopLive() {
+    if (liveRaf) cancelAnimationFrame(liveRaf);
+    liveRaf = null;
+    if (liveStream) liveStream.getTracks().forEach((t) => t.stop());
+    liveStream = null;
+    if (liveVideo) liveVideo.srcObject = null;
+    liveVideo = null;
+  }
+
+  /* ---------- 套用 ---------- */
+  let bgKey = null, bgJob = 0, bgError = "";
+  function showBg(kind) {   /* kind: "none" | "shot" | "live" */
+    stage.classList.toggle("has-photo", kind !== "none");
+    $("bg").style.display = kind === "shot" ? "" : "none";
+    liveCv.style.display = kind === "live" ? "" : "none";
   }
   function applyBg() {
     let shot = null;
     try { shot = sessionStorage.getItem("smokyGlassFaceShot"); } catch {}
-    /* 沒有掃臉畫面時顯示預設背景；有的話套用上次選的背景 */
-    let pref = "default";
-    try { pref = localStorage.getItem(BG_KEY) || "default"; } catch {}
-    if (![...$("bgmode").options].some((o) => o.value === pref)) pref = "default";
-    $("bgmode").value = shot ? pref : "default";
-    const mode = $("bgmode").value;
-    for (const o of $("bgmode").options) if (o.value !== "default") o.disabled = !shot;
-    $("bgHint").textContent = shot ? "掃臉時的畫面只存在這個分頁，登出或關閉分頁就會刪除。" : "用「掃臉登入／註冊」登入後，就能把掃臉畫面當作玻璃背景。";
-    if (!shot || mode === "default") { stage.classList.remove("has-photo"); return; }
-    const key = mode + shot.length + shot.slice(-40);
-    stage.dataset.bg = mode;
-    if (key === bgKey) { stage.classList.add("has-photo"); return; }
-    /* 原色：不改顏色，只用 CSS 模糊 */
-    if (mode === "original") { $("bg").src = shot; bgKey = key; stage.classList.add("has-photo"); return; }
+    const srcSel = $("bgsrc"), styleSel = $("bgstyle");
+    srcSel.querySelector('option[value="shot"]').disabled = !shot;
+    let src = pref("src");
+    if (![...srcSel.options].some((o) => o.value === src) || (src === "shot" && !shot)) src = "default";
+    srcSel.value = src;
+    styleSel.value = [...styleSel.options].some((o) => o.value === pref("style")) ? pref("style") : "original";
+    $("bgblur").value = pref("blur"); updateBlur();
+    styleSel.disabled = src === "default";
+    const style = styleSel.value;
+    stage.dataset.bg = style;
+    liveStyle = style;
+    $("bgHint").textContent = bgError || (src === "live"
+      ? "即時鏡頭畫面只在這台電腦上顯示，不會錄影、不會上傳；離開這一頁就會關閉鏡頭。"
+      : shot ? "掃臉時的畫面只存在這個分頁，登出或關閉分頁就會刪除。"
+      : "用「掃臉登入／註冊」登入後，才能使用掃臉畫面；即時鏡頭畫面不需要登入。");
+    if (src !== "live") stopLive();
+    if (src === "default") { showBg("none"); return; }
+
+    if (src === "live") {
+      startLive().then(() => {
+        if ($("bgsrc").value === "live" && liveStream) { bgError = ""; showBg("live"); }
+      }).catch((e) => {
+        console.warn(e);
+        bgError = e.name === "NotAllowedError" ? "鏡頭權限被拒絕，請在網址列允許使用鏡頭。" :
+          e.name === "NotReadableError" ? "鏡頭被其他程式佔用（例如 camara.py），請關閉後再試。" : "無法開啟鏡頭：" + e.message;
+        setPref("src", "default");
+        applyBg();
+        bgError = "";
+      });
+      return;
+    }
+
+    /* 掃臉畫面 */
+    const key = style + shot.length + shot.slice(-40);
+    if (key === bgKey) { showBg("shot"); return; }
+    if (style === "original") { $("bg").src = shot; bgKey = key; showBg("shot"); return; }
     const job = ++bgJob, img = new Image();
     img.onload = () => {
       if (job !== bgJob) return;
-      $("bg").src = stylize(img, mode);
+      $("bg").src = stylize(img, style);
       bgKey = key;
-      stage.classList.add("has-photo");
+      if ($("bgsrc").value === "shot") showBg("shot");
     };
     img.src = shot;
   }
-  $("bgmode").addEventListener("change", () => { try { localStorage.setItem(BG_KEY, $("bgmode").value); } catch {} applyBg(); });
+  function updateBlur() {
+    $("bgblurOut").value = $("bgblur").value + " px";
+    stage.style.setProperty("--bg-blur", $("bgblur").value + "px");
+  }
+  $("bgsrc").addEventListener("change", () => { setPref("src", $("bgsrc").value); applyBg(); });
+  $("bgstyle").addEventListener("change", () => { setPref("style", $("bgstyle").value); applyBg(); });
+  $("bgblur").addEventListener("input", () => { setPref("blur", $("bgblur").value); updateBlur(); });
 
   /* ================= 即時資訊面板 ================= */
   /* 人數、空氣品質是模擬數據；吸菸計時是真實時間，離開時寫進紀錄 */
@@ -704,6 +793,7 @@
     else {
       visible = false; pointer = null;
       endSession();
+      stopLive();
       if (infoTimer) { clearInterval(infoTimer); infoTimer = null; }
       if (MU && e.detail !== "quiz") MU.stop();
       if (document.fullscreenElement === stage) document.exitFullscreen().catch(() => {});
