@@ -416,7 +416,7 @@
 
   /* ================= 背景：掃臉畫面 ================= */
   /* 把掃臉畫面處理成藝術風格，放在玻璃後方，像隔著霧面玻璃看見自己的倒影 */
-  const BG_KEY = "smokyGlassBgMode2";   /* 預設改為原色模糊 */
+  const BG_KEY = "smokyGlassBgMode3";   /* 預設為網站原本的藍色背景 */
   const PALETTES = {
     /* 依亮度對應的色票：[位置, R, G, B] */
     duotone: [[0, 6, 14, 40], [.35, 17, 39, 92], [.7, 74, 116, 186], [1, 248, 236, 222]],
@@ -449,6 +449,11 @@
   function applyBg() {
     let shot = null;
     try { shot = sessionStorage.getItem("smokyGlassFaceShot"); } catch {}
+    /* 沒有掃臉畫面時顯示預設背景；有的話套用上次選的背景 */
+    let pref = "default";
+    try { pref = localStorage.getItem(BG_KEY) || "default"; } catch {}
+    if (![...$("bgmode").options].some((o) => o.value === pref)) pref = "default";
+    $("bgmode").value = shot ? pref : "default";
     const mode = $("bgmode").value;
     for (const o of $("bgmode").options) if (o.value !== "default") o.disabled = !shot;
     $("bgHint").textContent = shot ? "掃臉時的畫面只存在這個分頁，登出或關閉分頁就會刪除。" : "用「掃臉登入／註冊」登入後，就能把掃臉畫面當作玻璃背景。";
